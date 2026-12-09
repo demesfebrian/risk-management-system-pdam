@@ -4,6 +4,18 @@ Aplikasi web manajemen risiko untuk Perumda Air Minum (PDAM), mengikuti siklus I
 
 Status: tahap awal pengembangan. Fondasi proyek sudah tersedia; modul fungsional menyusul bertahap (lihat `CHANGELOG.md`).
 
+## Tampilan
+
+Tangkapan layar memakai data contoh generik (lihat bagian Data contoh), bukan data nyata.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+| Register risiko | Detail risiko |
+| --- | --- |
+| ![Register risiko](docs/screenshots/register-risiko.png) | ![Detail risiko](docs/screenshots/detail-risiko.png) |
+| ![Rencana mitigasi](docs/screenshots/rencana-mitigasi.png) | ![Key Risk Indicator](docs/screenshots/key-risk-indicator.png) |
+| ![Insiden dan loss event](docs/screenshots/insiden.png) | ![Delegasi approval](docs/screenshots/delegasi-approval.png) |
+
 ## Persyaratan
 
 - PHP 8.3 dengan ekstensi `pdo_mysql`, `mbstring`, `intl`, `gd`, `zip`, `bcmath`, `fileinfo`
