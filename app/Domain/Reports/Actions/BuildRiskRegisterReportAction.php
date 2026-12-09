@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Reports\Actions;
+
+use App\Domain\Assessments\Enums\AssessmentStatus;
+use App\Domain\Assessments\Enums\ScoreType;
+use App\Domain\Assessments\Models\RiskAssessmentScore;
+use App\Domain\MasterData\Models\RiskPeriod;
+use App\Domain\Reports\Data\ReportCell;
+use App\Domain\Reports\Data\ReportColumn;
+use App\Domain\Reports\Data\ReportDocument;
+use App\Domain\Reports\Data\ReportFilters;
+use App\Domain\Reports\Data\ReportSection;
+use App\Domain\Reports\Enums\ColumnType;
+use App\Domain\Reports\Enums\ReportType;
+use App\Domain\Reports\Support\ReportMeta;
+use App\Domain\Reports\Support\ReportScope;
+use App\Domain\Risks\Enums\RiskStatus;
+use App\Domain\Risks\Models\Risk;
+use App\Domain\Users\Models\User;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+// FR-RP-05: risiko yang disetujui beserta skor penilaian yang disetujui pada periode terpilih.
+class BuildRiskRegisterReportAction
+{
+    public function execute(User $user, ReportFilters $filters): ReportDocument
+    {
+        $period = RiskPeriod::findOrFail($filters->periodId);
+        $rows = [];
+
+        ReportScope::risks(Risk::query(), $user, $filters)
+            ->where('status', RiskStatus::Approved)
+            ->with([
+                'orgUnit',
+                'category.parent',
+                'owner',
+                'assessments' => fn (HasMany $query) => $query
+                    ->where('risk_period_id', $period->id)
+                    ->where('status', AssessmentStatus::Approved)
+                    ->with('scores'),
+            ])
+            ->orderBy('code')
+            ->lazy(200)
+            ->each(function (Risk $risk) use (&$rows): void {
+                $assessment = $risk->assessments->first();
+                $inherent = $assessment?->score(ScoreType::Inherent);
+                $residual = $assessment?->score(ScoreType::Residual);
+                $appetite = $risk->category->effectiveAppetite();
+                $parent = $risk->category->parent;
+
+                $rows[] = [
+                    count($rows) + 1,
+                    $risk->code,
+                    $risk->title,
+                    $risk->orgUnit->name,
+                    ($parent ?? $risk->category)->name,
+                    $parent !== null ? $risk->category->name : null,
+                    $risk->owner->name,
+                    $risk->identified_at,
+                    $inherent?->score,
+                    self::level($inherent),
+                    $residual?->score,
+                    self::level($residual),
+                    $appetite,
+                    match (true) {
+                        $residual === null || $appetite === null => null,
+                        $residual->score > $appetite => __('reports.yes'),
+                        default => __('reports.no'),
+                    },
+                ];
+            });
+
+        $section = new ReportSection(
+            title: __('reports.register.section'),
+            columns: [
+                new ReportColumn(__('reports.columns.number'), ColumnType::Integer, 6),
+                new ReportColumn(__('risks.fields.code'), width: 16),
+                new ReportColumn(__('risks.fields.title'), width: 40),
+                new ReportColumn(__('risks.fields.unit'), width: 22),
+                new ReportColumn(__('risks.fields.category'), width: 20),
+                new ReportColumn(__('risks.export.subcategory'), width: 22),
+                new ReportColumn(__('risks.fields.owner'), width: 20),
+                new ReportColumn(__('risks.fields.identified_at'), ColumnType::Date, 13),
+                new ReportColumn(__('reports.columns.inherent'), ColumnType::Integer, 10),
+                new ReportColumn(__('reports.columns.inherent_level'), width: 14),
+                new ReportColumn(__('reports.columns.residual'), ColumnType::Integer, 10),
+                new ReportColumn(__('reports.columns.residual_level'), width: 14),
+                new ReportColumn(__('reports.columns.appetite'), ColumnType::Integer, 10),
+                new ReportColumn(__('reports.columns.above_appetite'), width: 12),
+            ],
+            rows: $rows,
+            note: __('reports.register.note'),
+        );
+
+        return new ReportDocument(ReportType::RiskRegister, ReportType::RiskRegister->label(), ReportMeta::for(ReportType::RiskRegister, $user, $filters), [$section]);
+    }
+
+    public static function level(?RiskAssessmentScore $score): ?ReportCell
+    {
+        return $score !== null ? new ReportCell($score->level_name, $score->level_color) : null;
+    }
+}

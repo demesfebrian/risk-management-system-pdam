@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Laporan',
+    'subtitle' => 'Laporan standar dalam PDF atau Excel. Laporan dibuat di latar belakang lalu dapat diunduh dari daftar di samping.',
+    'data_scope' => 'Hanya data yang sudah disetujui, sesuai unit kerja Anda.',
+    'queued' => 'Permintaan laporan diterima. Laporan akan muncul di daftar setelah selesai dibuat.',
+    'empty' => 'Tidak ada data.',
+    'yes' => 'Ya',
+    'no' => 'Tidak',
+
+    'types' => [
+        'risk_register' => [
+            'label' => 'Register Risiko',
+            'description' => 'Risiko yang disetujui beserta skor inheren dan residual pada periode terpilih.',
+        ],
+        'risk_profile' => [
+            'label' => 'Profil Risiko',
+            'description' => 'Ringkasan, heat map, sebaran level dan kategori, serta 10 risiko teratas.',
+        ],
+        'treatment_status' => [
+            'label' => 'Status Mitigasi',
+            'description' => 'Rencana aksi yang disetujui dengan progres dan status pemantauan per hari ini.',
+        ],
+        'kri' => [
+            'label' => 'Key Risk Indicator',
+            'description' => 'KRI yang disetujui, nilai terakhir, warna, dan tren beberapa periode terakhir.',
+        ],
+        'loss_events' => [
+            'label' => 'Loss Event',
+            'description' => 'Insiden terverifikasi menurut tanggal kejadian beserta nilai kerugiannya.',
+        ],
+    ],
+
+    'formats' => [
+        'pdf' => 'PDF',
+        'xlsx' => 'Excel (.xlsx)',
+    ],
+
+    'status' => [
+        'pending' => 'Menunggu',
+        'processing' => 'Diproses',
+        'completed' => 'Selesai',
+        'failed' => 'Gagal',
+    ],
+
+    'form' => [
+        'title' => 'Buat laporan',
+    ],
+
+    'fields' => [
+        'type' => 'Jenis laporan',
+        'format' => 'Format',
+        'period' => 'Periode',
+        'unit' => 'Unit kerja',
+        'category' => 'Kategori',
+        'from' => 'Dari tanggal',
+        'to' => 'Sampai tanggal',
+        'date_range' => 'Rentang tanggal kejadian',
+        'data_scope' => 'Cakupan data',
+        'generated_by' => 'Dibuat oleh',
+        'generated_at' => 'Dibuat pada',
+    ],
+
+    'filters' => [
+        'all_units' => 'Semua unit',
+        'all_categories' => 'Semua kategori',
+        'choose_period' => 'Pilih periode',
+    ],
+
+    'actions' => [
+        'generate' => 'Buat laporan',
+        'download' => 'Unduh',
+        'download_named' => 'Unduh :name',
+    ],
+
+    'tabs' => [
+        'generate' => 'Buat laporan',
+        'schedules' => 'Jadwal pengiriman',
+    ],
+
+    'history' => [
+        'title' => 'Laporan saya',
+        'empty' => 'Belum ada laporan yang dibuat.',
+        'time' => 'Waktu',
+        'status' => 'Status',
+        'actions' => 'Aksi',
+        'retention' => 'File laporan dihapus otomatis setelah :days hari.',
+    ],
+
+    'columns' => [
+        'number' => 'No',
+        'code' => 'Kode',
+        'risk_code' => 'Kode risiko',
+        'risk' => 'Risiko',
+        'inherent' => 'Skor inheren',
+        'inherent_level' => 'Level inheren',
+        'residual' => 'Skor residual',
+        'residual_level' => 'Level residual',
+        'appetite' => 'Appetite',
+        'above_appetite' => 'Di atas appetite',
+        'indicator' => 'Indikator',
+        'value' => 'Nilai',
+        'status' => 'Status',
+        'count' => 'Jumlah',
+        'total' => 'Total',
+        'progress' => 'Progres (%)',
+        'completed_at' => 'Tanggal selesai',
+        'kri' => 'KRI',
+        'unit_of_measure' => 'Satuan',
+        'frequency' => 'Frekuensi',
+        'direction' => 'Arah',
+        'yellow' => 'Ambang kuning',
+        'red' => 'Ambang merah',
+        'latest_value' => 'Nilai terakhir',
+        'period' => 'Periode',
+    ],
+
+    'register' => [
+        'section' => 'Daftar risiko',
+        'note' => 'Risiko tanpa penilaian yang disetujui pada periode ini ditampilkan tanpa skor.',
+    ],
+
+    'profile' => [
+        'summary' => 'Ringkasan',
+        'heat_map' => 'Heat map :type',
+    ],
+
+    'treatments' => [
+        'summary' => 'Rekap per unit',
+        'section' => 'Daftar rencana aksi',
+        'note' => 'Status pemantauan dihitung per :date.',
+    ],
+
+    'kri' => [
+        'section' => 'Daftar KRI',
+        'trend' => 'Tren nilai (:count periode terakhir)',
+    ],
+
+    'loss' => [
+        'by_type' => 'Rekap per jenis kejadian',
+        'section' => 'Daftar loss event',
+    ],
+
+    'xlsx' => [
+        'info' => 'Keterangan',
+    ],
+
+    'pdf' => [
+        'page' => 'Halaman {PAGE_NUM} dari {PAGE_COUNT}',
+    ],
+
+    'errors' => [
+        'too_many_pending' => 'Masih ada :max laporan yang sedang dibuat. Tunggu hingga selesai sebelum meminta laporan baru.',
+        'forbidden' => 'Anda tidak lagi memiliki akses untuk membuat laporan.',
+        'unexpected' => 'Laporan gagal dibuat karena kesalahan sistem. Silakan coba lagi atau hubungi administrator.',
+    ],
+
+    'schedules' => [
+        'title' => 'Jadwal pengiriman',
+        'subtitle' => 'Laporan dikirim ke email akun Anda sebagai lampiran pada hari terjadwal, pagi hari. Isinya tetap dibatasi unit kerja Anda.',
+        'empty' => 'Belum ada jadwal.',
+        'no_email' => 'Akun Anda belum memiliki alamat email, sehingga laporan terjadwal tidak dapat dikirim. Hubungi Super Admin untuk melengkapinya.',
+        'period_note' => 'Laporan berbasis periode memakai periode penilaian terbaru, dan laporan berbasis tanggal memakai awal tahun sampai tanggal kirim.',
+        'fields' => ['frequency' => 'Frekuensi', 'day' => 'Hari', 'last_run' => 'Terakhir dibuat', 'scope' => 'Cakupan', 'active' => 'Aktif'],
+        'frequencies' => ['weekly' => 'Mingguan', 'monthly' => 'Bulanan'],
+        'weekdays' => ['1' => 'Senin', '2' => 'Selasa', '3' => 'Rabu', '4' => 'Kamis', '5' => 'Jumat', '6' => 'Sabtu', '7' => 'Minggu'],
+        'every_weekday' => 'Setiap :day',
+        'every_date' => 'Setiap tanggal :day',
+        'day_of_month' => 'Tanggal :day',
+        'actions' => ['create' => 'Tambah jadwal', 'save' => 'Simpan jadwal', 'pause' => 'Jeda', 'resume' => 'Aktifkan', 'delete' => 'Hapus'],
+        'status' => ['active' => 'Aktif', 'paused' => 'Dijeda'],
+        'confirm_delete' => 'Hapus jadwal ini?',
+        'errors' => ['limit' => 'Maksimal :max jadwal per pengguna.'],
+        'flash' => ['created' => 'Jadwal disimpan.', 'updated' => 'Jadwal diperbarui.', 'deleted' => 'Jadwal dihapus.'],
+    ],
+];

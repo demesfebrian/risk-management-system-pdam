@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'confirm' => [
+        'title' => 'Confirm',
+        'proceed' => 'Continue',
+    ],
+
+    'actions' => [
+        'label' => 'Actions',
+        'save' => 'Save',
+        'cancel' => 'Cancel',
+        'close' => 'Close',
+        'edit' => 'Edit',
+        'delete' => 'Delete',
+        'reset' => 'Reset',
+    ],
+
+    'skip_to_content' => 'Skip to main content',
+    'pagination' => [
+        'label' => 'Pagination',
+        'summary' => ':from–:to of :total',
+        'previous' => 'Previous',
+        'next' => 'Next',
+    ],
+    'open_menu' => 'Open menu',
+    'toggle_sidebar' => 'Collapse or expand sidebar',
+
+    'nav' => [
+        'main' => 'Main navigation',
+        'empty' => 'No menu items available yet.',
+        'dashboard' => 'Dashboard',
+        'inbox' => 'Task Inbox',
+        'delegations' => 'Approval Delegation',
+        'section_risk' => 'Risk Management',
+        'risks' => 'Risk Register',
+        'assessments' => 'Risk Assessment',
+        'treatments' => 'Treatment Plans',
+        'kri' => 'Key Risk Indicators',
+        'incidents' => 'Incidents & Loss Events',
+        'reports' => 'Reports',
+        'section_admin' => 'Administration',
+        'master_data' => 'Master Data',
+        'users' => 'Users',
+        'audit' => 'Audit Trail',
+        'settings' => 'Settings',
+    ],
+
+    'auth' => [
+        'tagline' => 'One risk register for every department, branch, and treatment plant.',
+        'framework' => 'Based on ISO 31000:2018.',
+    ],
+
+    'dashboard' => [
+        'greeting' => 'Welcome, :name.',
+    ],
+];

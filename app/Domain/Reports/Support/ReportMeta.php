@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Reports\Support;
+
+use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\RiskCategory;
+use App\Domain\MasterData\Models\RiskPeriod;
+use App\Domain\Reports\Data\ReportFilters;
+use App\Domain\Reports\Enums\ReportType;
+use App\Domain\Users\Models\User;
+
+// Kop laporan: filter yang dipakai, pembuat, dan waktu pembuatan, agar laporan cetak dapat ditelusuri.
+final class ReportMeta
+{
+    /**
+     * @return list<array{label: string, value: string}>
+     */
+    public static function for(ReportType $type, User $user, ReportFilters $filters): array
+    {
+        $meta = [];
+
+        if ($type->usesPeriod()) {
+            $meta[] = ['label' => __('reports.fields.period'), 'value' => RiskPeriod::find($filters->periodId)->name ?? '-'];
+        }
+
+        if ($type->usesDateRange() && $filters->from !== null && $filters->to !== null) {
+            $meta[] = ['label' => __('reports.fields.date_range'), 'value' => $filters->from->format('d/m/Y').' - '.$filters->to->format('d/m/Y')];
+        }
+
+        $meta[] = ['label' => __('reports.fields.unit'), 'value' => $filters->unitId !== null ? (OrgUnit::find($filters->unitId)->name ?? '-') : __('reports.filters.all_units')];
+        $meta[] = ['label' => __('reports.fields.category'), 'value' => $filters->categoryId !== null ? (RiskCategory::find($filters->categoryId)->name ?? '-') : __('reports.filters.all_categories')];
+        $meta[] = ['label' => __('reports.fields.data_scope'), 'value' => __('reports.data_scope')];
+        $meta[] = ['label' => __('reports.fields.generated_by'), 'value' => $user->name];
+        $meta[] = ['label' => __('reports.fields.generated_at'), 'value' => now()->timezone((string) config('app.display_timezone'))->format('d/m/Y H:i')];
+
+        return $meta;
+    }
+}
