@@ -50,6 +50,7 @@ class BuildLossEventReportAction
                 count($rows) + 1,
                 $incident->code,
                 $incident->occurred_at,
+                $incident->occurred_time,
                 $incident->title,
                 $incident->orgUnit->name,
                 $incident->type->name,
@@ -101,6 +102,7 @@ class BuildLossEventReportAction
                     new ReportColumn(__('reports.columns.number'), ColumnType::Integer, 6),
                     new ReportColumn(__('incidents.fields.code'), width: 20),
                     new ReportColumn(__('incidents.fields.occurred_at'), ColumnType::Date, 12),
+                    new ReportColumn(__('incidents.fields.occurred_time'), width: 10),
                     new ReportColumn(__('incidents.fields.title'), width: 34),
                     new ReportColumn(__('incidents.fields.unit'), width: 20),
                     new ReportColumn(__('incidents.fields.type'), width: 18),
@@ -116,7 +118,7 @@ class BuildLossEventReportAction
                     new ReportColumn(__('incidents.fields.net_loss'), ColumnType::Money, 18),
                 ],
                 rows: $rows,
-                footer: $rows !== [] ? [null, __('reports.columns.total'), null, null, null, null, null, null, null, null, null, null, ...array_map(fn (int $cents): string => IncidentData::fromCents($cents), array_values($totals))] : null,
+                footer: $rows !== [] ? [null, __('reports.columns.total'), null, null, null, null, null, null, null, null, null, null, null, ...array_map(fn (int $cents): string => IncidentData::fromCents($cents), array_values($totals))] : null,
             ),
         ];
 

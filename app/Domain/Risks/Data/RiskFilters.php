@@ -14,11 +14,12 @@ final readonly class RiskFilters
         public ?int $categoryId = null,
         public ?RiskStatus $status = null,
         public ?int $processAreaId = null,
+        public bool $needsReassessment = false,
     ) {
     }
 
     // Nilai berasal dari query string, jadi nilai yang tidak dikenal diabaikan, bukan ditolak.
-    public static function fromInput(string $search, string $unit, string $category, string $status, string $processArea = ''): self
+    public static function fromInput(string $search, string $unit, string $category, string $status, string $processArea = '', string $reassessment = ''): self
     {
         $search = trim($search);
 
@@ -28,6 +29,7 @@ final readonly class RiskFilters
             categoryId: ctype_digit($category) ? (int) $category : null,
             status: RiskStatus::tryFrom($status),
             processAreaId: ctype_digit($processArea) ? (int) $processArea : null,
+            needsReassessment: $reassessment === '1',
         );
     }
 }

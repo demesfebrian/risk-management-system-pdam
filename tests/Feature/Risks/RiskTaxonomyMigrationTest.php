@@ -17,7 +17,9 @@ use App\Domain\MasterData\Models\OrgUnit;
 use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskPeriod;
+use App\Domain\Risks\Actions\ExportRiskRegisterAction;
 use App\Domain\Risks\Data\LegacyCategoryMap;
+use App\Domain\Risks\Data\RiskFilters;
 use App\Domain\Risks\Enums\RiskStatus;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Risks\Models\RiskMigrationBatch;
@@ -228,6 +230,19 @@ it('does not overwrite a category changed after the migration when undoing', fun
         ->expectsOutputToContain('DST-001')
         ->assertSuccessful();
     expect($this->system->fresh()->risk_category_id)->toBe($asset->id);
+});
+
+it('filters the register and its export by the reassessment mark (FR-RR-07)', function () {
+    $this->system->forceFill(['needs_reassessment' => true])->save();
+    expect(Risk::count())->toBeGreaterThan(1);
+
+    $this->actingAs($this->officer)->get(route('risks.index', ['reassessment' => '1']))
+        ->assertInertia(fn (Assert $page) => $page->has('risks.data', 1)->where('risks.data.0.code', 'DST-001')->where('filters.reassessment', '1'));
+    $this->actingAs($this->officer)->get(route('risks.index', ['reassessment' => 'x']))
+        ->assertInertia(fn (Assert $page) => $page->where('risks.meta.total', Risk::query()->visibleTo($this->officer)->count()));
+
+    $sheet = app(ExportRiskRegisterAction::class)->execute($this->officer, RiskFilters::fromInput('', '', '', '', '', '1'))->getActiveSheet();
+    expect($sheet->getHighestDataRow())->toBe(2)->and($sheet->getCell('B2')->getValue())->toBe('DST-001');
 });
 
 it('clears the mark only when an assessment with the active matrix is approved', function () {

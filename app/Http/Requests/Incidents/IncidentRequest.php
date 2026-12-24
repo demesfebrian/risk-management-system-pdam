@@ -61,6 +61,7 @@ class IncidentRequest extends FormRequest
             'risk_category_id' => ['required', 'integer', Rule::in(IncidentFormOptions::categoryIds($incident))],
             'risk_id' => ['nullable', 'integer', Rule::in($unit !== null ? Incident::linkableRisksFor($unit->id)->pluck('id')->all() : [])],
             'occurred_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
+            'occurred_time' => ['nullable', 'date_format:H:i'],
             'discovered_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:occurred_at', 'before_or_equal:'.$today],
             'potential_loss' => ['nullable', 'string', 'max:30'],
             'actual_loss' => ['nullable', 'string', 'max:30'],
@@ -77,6 +78,12 @@ class IncidentRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
+            $now = CarbonImmutable::now(config('app.display_timezone'));
+            if ($validator->errors()->hasAny(['occurred_at', 'occurred_time']) === false
+                && $this->input('occurred_at') === $now->toDateString() && (string) $this->input('occurred_time') > $now->format('H:i')) {
+                $validator->errors()->add('occurred_time', __('incidents.errors.future_time'));
+            }
+
             $amounts = [];
             foreach (self::AMOUNTS as $field) {
                 $amounts[$field] = Rupiah::parse((string) $this->input($field));
@@ -110,6 +117,7 @@ class IncidentRequest extends FormRequest
             'risk_category_id' => __('incidents.fields.category'),
             'risk_id' => __('incidents.fields.risk'),
             'occurred_at' => __('incidents.fields.occurred_at'),
+            'occurred_time' => __('incidents.fields.occurred_time'),
             'discovered_at' => __('incidents.fields.discovered_at'),
             'verifier_id' => __('incidents.fields.verifier'),
         ];
@@ -137,6 +145,7 @@ class IncidentRequest extends FormRequest
             immediateAction: filled($validated['immediate_action'] ?? null) ? trim($validated['immediate_action']) : null,
             disruptionHours: filled($validated['disruption_hours'] ?? null) ? number_format((float) $validated['disruption_hours'], 2, '.', '') : null,
             affectedCustomers: filled($validated['affected_customers'] ?? null) ? (int) $validated['affected_customers'] : null,
+            occurredTime: $validated['occurred_time'] ?? null,
         );
     }
 

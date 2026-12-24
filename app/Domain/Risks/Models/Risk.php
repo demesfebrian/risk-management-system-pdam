@@ -363,6 +363,7 @@ class Risk extends Model implements Approvable, Attachable
                     ->orWhereIn('risk_category_id', RiskCategory::query()->where('parent_id', $categoryId)->select('id'))
             ))
             ->when($filters->processAreaId, fn (Builder $query, int $areaId) => $query->where('process_area_id', $areaId))
+            ->when($filters->needsReassessment, fn (Builder $query) => $query->where('needs_reassessment', true))
             ->when($filters->status, fn (Builder $query, RiskStatus $status) => $query->where('status', $status));
     }
 }

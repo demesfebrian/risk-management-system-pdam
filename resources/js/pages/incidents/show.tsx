@@ -42,6 +42,7 @@ type Props = {
         categoryParent: string | null;
         category: string;
         occurredAt: string;
+        occurredTime: string | null;
         discoveredAt: string;
         description: string;
         cause: string;
@@ -143,6 +144,7 @@ export default function IncidentShow({ incident, actions, picCandidates, attachm
                                         ),
                                     },
                                     { label: t('incidents.fields.occurred_at'), value: <span className="tabular-nums">{incident.occurredAt}</span> },
+                                    { label: t('incidents.fields.occurred_time'), value: <span className="tabular-nums">{incident.occurredTime ?? '–'}</span> },
                                     { label: t('incidents.fields.discovered_at'), value: <span className="tabular-nums">{incident.discoveredAt}</span> },
                                     { label: t('incidents.fields.location'), value: incident.location ?? '–' },
                                     { label: t('incidents.fields.description'), value: multiline(incident.description) },

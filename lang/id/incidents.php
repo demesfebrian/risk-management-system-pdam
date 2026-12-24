@@ -41,6 +41,7 @@ return [
         'category' => 'Kategori risiko',
         'risk' => 'Risiko terkait',
         'occurred_at' => 'Tanggal kejadian',
+        'occurred_time' => 'Jam kejadian',
         'discovered_at' => 'Tanggal diketahui',
         'potential_loss' => 'Potensi kerugian',
         'actual_loss' => 'Kerugian aktual',
@@ -61,6 +62,7 @@ return [
         'code' => 'Kode insiden dibuat otomatis dari unit dan tahun diketahui.',
         'description' => 'Jangan menulis nama orang yang diduga bersalah.',
         'location' => 'Opsional. Mis. nama jalan, desa, atau instalasi.',
+        'occurred_time' => 'Opsional. Kosongkan bila jamnya tidak diketahui.',
         'immediate_action' => 'Opsional. Tindakan yang sudah dilakukan saat kejadian.',
         'disruption' => 'Kosongkan bila layanan tidak terganggu. Jam boleh memakai koma desimal, mis. 2,5.',
         'unit' => 'Unit tempat kejadian. Satu insiden dicatat pada satu unit.',
@@ -118,6 +120,7 @@ return [
 
     'errors' => [
         'amount' => 'Format nominal tidak valid. Contoh: 1.500.000 atau 1500000,50.',
+        'future_time' => 'Jam kejadian tidak boleh melewati waktu sekarang.',
         'recovery_exceeds_actual' => 'Pemulihan tidak boleh melebihi kerugian aktual.',
         'open_actions' => 'Masih ada tindakan korektif yang belum selesai.',
         'stale' => 'Data insiden sudah berubah. Muat ulang halaman lalu coba lagi.',

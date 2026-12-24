@@ -264,7 +264,7 @@ it('reports approved KRIs with the latest value and a trend of recent periods', 
 
 it('reports verified loss events in the date range with exact totals', function () {
     $base = ['org_unit_id' => $this->unit->id, 'risk_category_id' => $this->category->id];
-    Incident::factory()->status(IncidentStatus::Approved)->create([...$base, 'code' => 'INS-1', 'occurred_at' => '2027-02-01', 'actual_loss' => '1000000.10', 'net_loss' => '900000.10']);
+    Incident::factory()->status(IncidentStatus::Approved)->create([...$base, 'code' => 'INS-1', 'occurred_at' => '2027-02-01', 'occurred_time' => '14:30', 'actual_loss' => '1000000.10', 'net_loss' => '900000.10']);
     Incident::factory()->status(IncidentStatus::Closed)->create([...$base, 'code' => 'INS-2', 'occurred_at' => '2027-03-01', 'actual_loss' => '2000000.20', 'net_loss' => '1500000.20']);
     Incident::factory()->status(IncidentStatus::Submitted)->create([...$base, 'code' => 'INS-3', 'occurred_at' => '2027-03-02']);
     Incident::factory()->status(IncidentStatus::Approved)->create([...$base, 'code' => 'INS-4', 'occurred_at' => '2026-12-31']);
@@ -272,6 +272,8 @@ it('reports verified loss events in the date range with exact totals', function 
     [$byType, $list] = reportDocument($this, ReportType::LossEvents, $this->officer, ['from' => '2027-01-01', 'to' => '2027-03-31'])->sections;
 
     expect(sectionValues($list, 1))->toBe(['INS-1', 'INS-2'])
+        ->and(sectionValues($list, 3))->toBe(['14:30', null])
+        ->and($list->footer)->toHaveCount(count($list->columns))
         ->and(array_slice($list->footer, -3))->toBe(['3000000.30', '10000000.00', '2400000.30'])
         ->and(array_sum(sectionValues($byType, 1)))->toBe(2);
 });

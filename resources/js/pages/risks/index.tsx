@@ -12,7 +12,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import AppLayout from '@/layouts/app-layout';
 import type { Option, StatusValue } from '@/types';
 
-type Filters = { search: string; unit: string; category: string; status: string; process_area: string };
+type Filters = { search: string; unit: string; category: string; status: string; process_area: string; reassessment: string };
 
 type RiskRow = {
     id: number;
@@ -98,6 +98,14 @@ export default function RiskIndex({ filters, options, risks, can, urls }: Props)
                         onChange={(process_area) => apply({ process_area })}
                     />
                     <FilterSelect id="risk-status" label={t('risks.fields.status')} allLabel={t('risks.filters.all_status')} value={filters.status} options={options.statuses} onChange={(status) => apply({ status })} />
+                    <FilterSelect
+                        id="risk-reassessment"
+                        label={t('risks.filters.reassessment')}
+                        allLabel={t('risks.filters.all_reassessment')}
+                        value={filters.reassessment}
+                        options={[{ value: '1', label: t('risks.reassessment.badge') }]}
+                        onChange={(reassessment) => apply({ reassessment })}
+                    />
                 </FilterBar>
 
                 {risks.data.length === 0 ? (

@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
-// Formulir D.5 Buku Pedoman (sepadan Lampiran 5.a dan 5.b BPKP): pemantauan semester dan tahunan.
+// Formulir D.5 Buku Pedoman (sepadan Lampiran 5.a dan 5.b BPKP): pemantauan triwulan, semester, dan tahunan.
 class BuildRiskMonitoringReportAction
 {
     public function execute(User $user, ReportFilters $filters): ReportDocument
@@ -131,7 +131,7 @@ class BuildRiskMonitoringReportAction
 
     /**
      * Level sekarang adalah penilaian terakhir pada rentang laporan; level sebelumnya penilaian terakhir sebelum rentang itu,
-     * yaitu akhir semester atau tahun sebelumnya.
+     * yaitu akhir triwulan, semester, atau tahun sebelumnya.
      *
      * @param  Collection<int, RiskAssessment>  $assessments
      * @return array{0: ?RiskAssessment, 1: ?RiskAssessment}

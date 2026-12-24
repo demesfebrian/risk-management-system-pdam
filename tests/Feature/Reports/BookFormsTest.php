@@ -210,6 +210,28 @@ it('monitors plans with the previous and current level (Formulir D.5)', function
         ->and($rows[1][1])->toBe(__('reports.monitoring.no_plan'));
 });
 
+it('monitors a single quarter against the last assessment before it (Formulir D.5)', function () {
+    $risk = bookRisk($this, 'DST-001');
+    bookAssessment($this, $risk, $this->first, [5, 5], [4, 3]);
+    bookAssessment($this, $risk, $this->second, [5, 5], [2, 2]);
+
+    $quarter = fn (string $from, string $to): array => plainRows(bookDocument($this, ReportType::RiskMonitoring, ['from' => $from, 'to' => $to])->sections[0])[0];
+    $second = $quarter('2027-04-01', '2027-06-30');
+    $fourth = $quarter('2027-10-01', '2027-12-31');
+
+    expect($second[7])->toBe('Belum ada')
+        ->and($second[8])->toEndWith('Triwulan II 2027')
+        ->and($fourth[7])->toEndWith('Triwulan II 2027')
+        ->and($fourth[8])->toEndWith('Triwulan IV 2027')
+        ->and($fourth[9])->toBe('Turun');
+
+    foreach (['id', 'en'] as $locale) {
+        foreach (range(1, 4) as $number) {
+            expect(trans()->hasForLocale('reports.presets.quarter_'.$number, $locale))->toBeTrue();
+        }
+    }
+});
+
 it('writes that no previous level exists instead of borrowing another assessment', function () {
     $risk = bookRisk($this, 'DST-001');
     bookAssessment($this, $risk, $this->first, [5, 5], [4, 3]);

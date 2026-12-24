@@ -85,6 +85,10 @@ export default function ReportIndex({ values, options, reports, schedules, sched
 
     const year = form.data.to.slice(0, 4);
     const presets = [
+        { key: 'quarter_1', from: `${year}-01-01`, to: `${year}-03-31` },
+        { key: 'quarter_2', from: `${year}-04-01`, to: `${year}-06-30` },
+        { key: 'quarter_3', from: `${year}-07-01`, to: `${year}-09-30` },
+        { key: 'quarter_4', from: `${year}-10-01`, to: `${year}-12-31` },
         { key: 'first_semester', from: `${year}-01-01`, to: `${year}-06-30` },
         { key: 'second_semester', from: `${year}-07-01`, to: `${year}-12-31` },
         { key: 'annual', from: `${year}-01-01`, to: `${year}-12-31` },

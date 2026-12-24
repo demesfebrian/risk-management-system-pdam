@@ -89,6 +89,8 @@ return [
         'all_categories' => 'All categories',
         'all_process_areas' => 'All process areas',
         'all_status' => 'All statuses',
+        'reassessment' => 'Reassessment mark',
+        'all_reassessment' => 'All marks',
         'reset' => 'Reset',
     ],
 

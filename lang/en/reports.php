@@ -26,7 +26,7 @@ return [
         ],
         'risk_monitoring' => [
             'label' => 'Risk Monitoring (Form D.5)',
-            'description' => 'Semester or annual monitoring: action plan realization and risk level movement.',
+            'description' => 'Quarterly, semester, or annual monitoring: action plan realization and risk level movement.',
         ],
         'treatment_status' => [
             'label' => 'Treatment Status',
@@ -169,6 +169,10 @@ return [
 
     'presets' => [
         'label' => 'Quick range',
+        'quarter_1' => 'Quarter I :year',
+        'quarter_2' => 'Quarter II :year',
+        'quarter_3' => 'Quarter III :year',
+        'quarter_4' => 'Quarter IV :year',
         'first_semester' => 'Semester I :year',
         'second_semester' => 'Semester II :year',
         'annual' => 'Year :year',
@@ -192,7 +196,7 @@ return [
         'no_previous' => 'None yet',
         'no_plan' => 'No approved action plan yet.',
         'target' => '100% by :date',
-        'note' => 'The current level is the last residual assessment in the report range. The previous level is the last assessment before that range, at the end of the previous semester or year; "None yet" when there is none. Direction compares scores within the same matrix.',
+        'note' => 'The current level is the last residual assessment in the report range. The previous level is the last assessment before that range, at the end of the previous quarter, semester, or year; "None yet" when there is none. Direction compares scores within the same matrix.',
         'directions' => [
             'up' => 'Up',
             'same' => 'Unchanged',

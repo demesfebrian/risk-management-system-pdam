@@ -24,6 +24,7 @@ type Values = {
     risk_category_id: string;
     risk_id: string;
     occurred_at: string;
+    occurred_time: string;
     discovered_at: string;
     potential_loss: string;
     actual_loss: string;
@@ -111,9 +112,12 @@ export default function IncidentForm({ incident, values, options, urls }: Props)
                                     />
                                 )}
                             </Field>
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid gap-4 sm:grid-cols-3 md:col-span-2">
                                 <Field id="incident-occurred" label={t('incidents.fields.occurred_at')} required error={form.errors.occurred_at}>
                                     {(aria) => <Input {...aria} type="date" value={form.data.occurred_at} onChange={(event) => form.setData('occurred_at', event.target.value)} />}
+                                </Field>
+                                <Field id="incident-occurred-time" label={t('incidents.fields.occurred_time')} help={t('incidents.help.occurred_time')} error={form.errors.occurred_time}>
+                                    {(aria) => <Input {...aria} type="time" value={form.data.occurred_time} onChange={(event) => form.setData('occurred_time', event.target.value)} />}
                                 </Field>
                                 <Field id="incident-discovered" label={t('incidents.fields.discovered_at')} required error={form.errors.discovered_at}>
                                     {(aria) => <Input {...aria} type="date" value={form.data.discovered_at} onChange={(event) => form.setData('discovered_at', event.target.value)} />}

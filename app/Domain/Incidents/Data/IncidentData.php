@@ -26,6 +26,7 @@ final readonly class IncidentData
         public ?string $immediateAction = null,
         public ?string $disruptionHours = null,
         public ?int $affectedCustomers = null,
+        public ?string $occurredTime = null,
     ) {
     }
 
@@ -43,6 +44,7 @@ final readonly class IncidentData
             'risk_category_id' => $this->categoryId,
             'risk_id' => $this->riskId,
             'occurred_at' => $this->occurredAt,
+            'occurred_time' => $this->occurredTime,
             'discovered_at' => $this->discoveredAt,
             'potential_loss' => $this->potentialLoss,
             'actual_loss' => $this->actualLoss,

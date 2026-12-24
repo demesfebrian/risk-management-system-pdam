@@ -89,6 +89,8 @@ return [
         'all_categories' => 'Semua kategori',
         'all_process_areas' => 'Semua area proses',
         'all_status' => 'Semua status',
+        'reassessment' => 'Penanda penilaian ulang',
+        'all_reassessment' => 'Semua penanda',
         'reset' => 'Atur ulang',
     ],
 

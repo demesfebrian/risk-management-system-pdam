@@ -408,6 +408,7 @@ class RiskController extends Controller
             'category' => $request->string('category')->toString(),
             'status' => $request->string('status')->toString(),
             'process_area' => $request->string('process_area')->toString(),
+            'reassessment' => $request->string('reassessment')->toString(),
         ];
     }
 

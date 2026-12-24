@@ -41,6 +41,7 @@ return [
         'category' => 'Risk category',
         'risk' => 'Related risk',
         'occurred_at' => 'Date occurred',
+        'occurred_time' => 'Time occurred',
         'discovered_at' => 'Date discovered',
         'potential_loss' => 'Potential loss',
         'actual_loss' => 'Actual loss',
@@ -61,6 +62,7 @@ return [
         'code' => 'The incident code is generated from the unit and the year discovered.',
         'description' => 'Do not write the name of anyone suspected of being at fault.',
         'location' => 'Optional. E.g. a street, village, or installation.',
+        'occurred_time' => 'Optional. Leave empty if the time is unknown.',
         'immediate_action' => 'Optional. What was done when the event happened.',
         'disruption' => 'Leave empty if the service was not disrupted. Hours may use a decimal comma, e.g. 2,5.',
         'unit' => 'The unit where the event happened. One incident belongs to one unit.',
@@ -118,6 +120,7 @@ return [
 
     'errors' => [
         'amount' => 'Invalid amount. Example: 1.500.000 or 1500000,50.',
+        'future_time' => 'The time of the event cannot be later than now.',
         'recovery_exceeds_actual' => 'Recovery cannot exceed the actual loss.',
         'open_actions' => 'Some corrective actions are not complete yet.',
         'stale' => 'The incident has changed. Reload the page and try again.',

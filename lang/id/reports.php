@@ -26,7 +26,7 @@ return [
         ],
         'risk_monitoring' => [
             'label' => 'Pemantauan Risiko (Formulir D.5)',
-            'description' => 'Pemantauan semester atau tahunan: realisasi rencana aksi serta perubahan level risiko.',
+            'description' => 'Pemantauan triwulan, semester, atau tahunan: realisasi rencana aksi serta perubahan level risiko.',
         ],
         'treatment_status' => [
             'label' => 'Status Mitigasi',
@@ -169,6 +169,10 @@ return [
 
     'presets' => [
         'label' => 'Rentang cepat',
+        'quarter_1' => 'Triwulan I :year',
+        'quarter_2' => 'Triwulan II :year',
+        'quarter_3' => 'Triwulan III :year',
+        'quarter_4' => 'Triwulan IV :year',
         'first_semester' => 'Semester I :year',
         'second_semester' => 'Semester II :year',
         'annual' => 'Tahun :year',
@@ -192,7 +196,7 @@ return [
         'no_previous' => 'Belum ada',
         'no_plan' => 'Belum ada rencana aksi yang disetujui.',
         'target' => '100% pada :date',
-        'note' => 'Level sekarang adalah penilaian residual terakhir pada rentang laporan. Level sebelumnya adalah penilaian terakhir sebelum rentang itu, yaitu akhir semester atau tahun sebelumnya; bila tidak ada ditulis "Belum ada". Arah dibandingkan dari besaran pada matriks yang sama.',
+        'note' => 'Level sekarang adalah penilaian residual terakhir pada rentang laporan. Level sebelumnya adalah penilaian terakhir sebelum rentang itu, yaitu akhir triwulan, semester, atau tahun sebelumnya; bila tidak ada ditulis "Belum ada". Arah dibandingkan dari besaran pada matriks yang sama.',
         'directions' => [
             'up' => 'Naik',
             'same' => 'Tetap',

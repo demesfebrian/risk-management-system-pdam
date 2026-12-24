@@ -72,7 +72,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Modul Konteks Risiko (Formulir D.1): sasaran, pemangku kepentingan, serta peraturan dan SOP per unit dan periode, dengan alur persetujuan yang sama, salinan ke periode lain, dan cetakan PDF bercatatan persetujuan elektronik. Sasaran pada formulir risiko dipilih dari konteks unit yang disetujui; tanpa konteks, formulir hanya memperingatkan (FR-CTX-01..04).
 - Peran Ketua Tim MR dan permission `risks.give-opinion`: melihat semua unit dan memberi pendapat atas penerimaan risiko, tanpa hak menyetujui dan tanpa hak Risk Admin. Pendapat atas risiko unitnya sendiri diberikan anggota pengganti yang ditunjuk di Data Master, Tim MR. Setelah pembaruan, jalankan ulang `RolesAndPermissionsSeeder` (FR-RT-08).
 - Penerimaan risiko (Formulir D.7): pilihan penanganan yang dipertimbangkan, pengendalian yang tetap berjalan, KRI yang dipantau, nilai residual saat diajukan, pengingat masa berlaku, tanda perlu ditinjau setelah masa berlaku habis, dan cetakan Berita Acara PDF berisi akun, peran, waktu, dan keputusan setiap tahap (FR-RT-09, FR-RT-10).
-- Insiden (Formulir D.8): lokasi kejadian, tindakan segera, lama gangguan layanan, dan jumlah pelanggan terdampak, juga pada laporan loss event (FR-LE-07).
+- Pilihan cepat Triwulan I sampai IV pada laporan Pemantauan Risiko (Formulir D.5) (FR-RP-05).
+- Saringan "Perlu dinilai ulang" pada register risiko dan ekspornya (FR-RR-07).
+- Insiden (Formulir D.8): jam kejadian, lokasi kejadian, tindakan segera, lama gangguan layanan, dan jumlah pelanggan terdampak, juga pada laporan loss event (FR-LE-07).
 
 ### Changed
 
@@ -107,5 +109,6 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Fixed
 
+- Insiden yang diketahui pada hari yang sama dapat disimpan; sebelumnya gagal karena beda zona waktu (FR-LE-01).
 - Kolom terpotong pada 10 risiko teratas dan register risiko, kartu yang bertumpuk di detail KRI, dan label bulan terakhir grafik tren KRI.
 - Karakter tanda pisah yang rusak (tampil sebagai "â€”" dan "â€“") di pilihan unit induk dan kolom login terakhir pengguna.

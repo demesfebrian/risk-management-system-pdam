@@ -19,7 +19,8 @@ final class EnsureValidIncident
             throw new InvalidArgumentException('Tanggal ditemukan tidak boleh sebelum tanggal kejadian.');
         }
 
-        if ($data->discoveredAt->greaterThan(Incident::today())) {
+        // Dibandingkan sebagai tanggal: tengah malam UTC jatuh sesudah tengah malam WIB, sehingga tanggal hari ini akan ikut tertolak.
+        if ($data->discoveredAt->toDateString() > Incident::today()->toDateString()) {
             throw new InvalidArgumentException('Tanggal ditemukan tidak boleh di masa depan.');
         }
 

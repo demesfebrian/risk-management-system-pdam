@@ -430,3 +430,34 @@ it('still opens older incidents without the new columns (FR-LE-07)', function ()
     expect($page['disruptionHours'])->toBeNull()->and($page['affectedCustomers'])->toBeNull();
     $this->actingAs($this->officer)->get(route('incidents.edit', $incident))->assertOk();
 });
+
+it('records an optional time of occurrence that is not in the future (FR-LE-07)', function () {
+    $this->travelTo(Incident::today()->setTime(10, 30));
+    $today = Incident::today()->toDateString();
+    $yesterday = Incident::today()->subDay()->toDateString();
+
+    postIncident($this, ['occurred_at' => $today, 'discovered_at' => $today, 'occurred_time' => '10:31'])->assertSessionHasErrors(['occurred_time']);
+    postIncident($this, ['occurred_time' => '25:00'])->assertSessionHasErrors(['occurred_time']);
+    expect(Incident::count())->toBe(0);
+
+    postIncident($this, ['occurred_at' => $yesterday, 'discovered_at' => $today, 'occurred_time' => '23:45'])->assertSessionHasNoErrors();
+    $incident = Incident::sole();
+
+    expect($incident->occurred_time)->toBe('23:45')
+        ->and(incidentPage($this, $this->officer, $incident)['incident']['occurredTime'])->toBe('23:45')
+        ->and(AuditLog::where('auditable_type', 'incident')->where('event', 'created')->sole()->new_values)->toHaveKey('occurred_time', '23:45')
+        ->and(trans()->hasForLocale('incidents.fields.occurred_time', 'id'))->toBeTrue()
+        ->and(trans()->hasForLocale('incidents.fields.occurred_time', 'en'))->toBeTrue();
+
+    $this->actingAs($this->officer)->get(route('incidents.edit', $incident))
+        ->assertInertia(fn (Assert $page) => $page->where('values.occurred_time', '23:45'));
+});
+
+it('opens an incident without a time of occurrence (FR-LE-07)', function () {
+    $incident = reportIncident($this);
+
+    expect($incident->occurred_time)->toBeNull()
+        ->and(incidentPage($this, $this->officer, $incident)['incident']['occurredTime'])->toBeNull();
+    $this->actingAs($this->officer)->get(route('incidents.edit', $incident))
+        ->assertInertia(fn (Assert $page) => $page->where('values.occurred_time', ''));
+});
