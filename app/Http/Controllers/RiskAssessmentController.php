@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Assessments\Actions\CreateRiskAssessmentAction;
 use App\Domain\Assessments\Actions\DeleteRiskAssessmentAction;
 use App\Domain\Assessments\Actions\UpdateRiskAssessmentAction;
+use App\Domain\Assessments\Enums\ControlDesign;
 use App\Domain\Assessments\Enums\ControlEffectiveness;
 use App\Domain\Assessments\Enums\ControlType;
 use App\Domain\Assessments\Enums\ScoreType;
@@ -121,6 +122,7 @@ class RiskAssessmentController extends Controller
                     'name' => $control->name,
                     'description' => $control->description,
                     'type' => $control->type->label(),
+                    'design' => $control->design?->value,
                     'effectiveness' => Present::status($control->effectiveness),
                 ])->all(),
             ],
@@ -162,6 +164,7 @@ class RiskAssessmentController extends Controller
             'controls' => $assessment->controls->map(fn (RiskControl $control): array => [
                 'name' => $control->name,
                 'type' => $control->type->value,
+                'design' => $control->design !== null ? $control->design->value : '',
                 'effectiveness' => $control->effectiveness->value,
                 'description' => (string) $control->description,
             ])->values()->all(),
@@ -202,7 +205,7 @@ class RiskAssessmentController extends Controller
     private function form(Risk $risk, ?RiskAssessment $assessment, array $periods, array $values): Response
     {
         $matrix = RiskMatrix::active();
-        $matrix?->loadMissing(['scales', 'levels']);
+        $matrix?->loadMissing(['scales', 'levels', 'cells']);
         $risk->loadMissing('category.parent');
 
         return Inertia::render('assessments/form', [
@@ -224,6 +227,7 @@ class RiskAssessmentController extends Controller
                     'label' => $period->name.' ('.$period->start_date->format('d/m/Y').' – '.$period->end_date->format('d/m/Y').')',
                 ], $periods),
                 'controlTypes' => array_map(fn (ControlType $type): array => ['value' => $type->value, 'label' => $type->label()], ControlType::cases()),
+                'designs' => array_map(fn (ControlDesign $option): array => ['value' => $option->value, 'label' => $option->label()], ControlDesign::cases()),
                 'effectiveness' => array_map(fn (ControlEffectiveness $option): array => ['value' => $option->value, 'label' => $option->label()], ControlEffectiveness::cases()),
             ],
             'library' => ControlTemplate::query()->where('is_active', true)->orderBy('code')->get()->map(fn (ControlTemplate $template): array => [
@@ -236,6 +240,8 @@ class RiskAssessmentController extends Controller
             'defaults' => [
                 'controlType' => ControlType::Preventive->value,
                 'effectiveness' => ControlEffectiveness::Effective->value,
+                'missingDesign' => ControlDesign::Missing->value,
+                'ineffective' => ControlEffectiveness::Ineffective->value,
             ],
             'urls' => [
                 'risks' => route('risks.index'),

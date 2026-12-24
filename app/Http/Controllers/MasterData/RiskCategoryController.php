@@ -50,8 +50,9 @@ class RiskCategoryController extends Controller
             'parentId' => $category->parent_id !== null ? (string) $category->parent_id : '',
             // Sub-kategori mewarisi appetite dan toleransi induknya.
             'appetite' => ($parent ?? $category)->appetite,
-            'tolerance' => ($parent ?? $category)->tolerance,
+            'tolerance' => ($parent ?? $category)->tolerance_description,
             'inherited' => $parent !== null,
+            'allowsAcceptance' => ($parent ?? $category)->allows_acceptance,
             'hasChildren' => $category->children_count > 0,
             'isActive' => $category->is_active,
             'can' => ['update' => $user->can('update', $category), 'delete' => $user->can('delete', $category)],

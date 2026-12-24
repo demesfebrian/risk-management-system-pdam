@@ -59,15 +59,38 @@ return [
         ],
     ],
 
+    'process_areas' => [
+        'title' => 'Area Proses',
+        'subtitle' => 'Area proses bisnis tempat risiko berada; terpisah dari kategori risiko dan wajib diisi pada risiko baru.',
+        'search' => 'Cari nama atau cakupan',
+        'empty' => 'Belum ada area proses.',
+        'used' => 'Dipakai',
+        'confirm_delete' => 'Hapus area proses :name?',
+        'in_use' => 'Area proses :name sudah dipakai risiko. Nonaktifkan saja.',
+        'help_inactive' => 'Area nonaktif tidak bisa dipilih pada risiko baru.',
+        'fields' => [
+            'name' => 'Area proses',
+            'scope' => 'Cakupan',
+        ],
+        'actions' => [
+            'create' => 'Tambah area proses',
+            'edit' => 'Ubah area proses',
+        ],
+        'flash' => [
+            'created' => 'Area proses ditambahkan.',
+            'updated' => 'Area proses diperbarui.',
+            'deleted' => 'Area proses :name dihapus.',
+        ],
+    ],
+
     'categories' => [
         'title' => 'Taksonomi Risiko',
-        'subtitle' => 'Kategori risiko 2 level beserta risk appetite dan risk tolerance per kategori.',
+        'subtitle' => 'Kategori risiko beserta selera risiko (batas skor) dan toleransi (uraian) per kategori.',
         'empty' => 'Belum ada kategori risiko.',
         'no_parent' => 'Tanpa induk (kategori level 1)',
         'inherited' => 'Diwarisi dari kategori induk',
         'parent_not_top_level' => 'Induk harus kategori level 1 dan bukan kategori itu sendiri.',
         'has_children' => 'Kategori ini memiliki sub-kategori sehingga harus tetap di level 1.',
-        'tolerance_below_appetite' => 'Risk tolerance tidak boleh lebih kecil dari risk appetite.',
         'in_use' => 'Kategori :name masih memiliki sub-kategori. Nonaktifkan kategori ini sebagai gantinya.',
         'confirm_delete' => 'Hapus kategori :name?',
 
@@ -76,8 +99,9 @@ return [
             'name' => 'Nama kategori',
             'description' => 'Deskripsi',
             'parent' => 'Kategori induk',
-            'appetite' => 'Risk appetite',
-            'tolerance' => 'Risk tolerance',
+            'appetite' => 'Selera risiko',
+            'tolerance' => 'Toleransi',
+            'allows_acceptance' => 'Respons Terima diizinkan',
             'status' => 'Status',
         ],
 
@@ -87,10 +111,11 @@ return [
 
         'help' => [
             'parent' => 'Kosongkan untuk kategori level 1; pilih kategori level 1 untuk membuat sub-kategori.',
-            'appetite' => 'Appetite dan tolerance berupa batas skor risiko residual.',
+            'appetite' => 'Selera risiko berupa batas skor risiko residual. Toleransi berupa uraian penyimpangan sasaran yang masih dapat diterima.',
             'appetite_field' => 'Skor residual di atas nilai ini wajib punya rencana mitigasi atau persetujuan penerimaan risiko.',
-            'tolerance_field' => 'Batas penyimpangan yang masih dapat diterima; tidak boleh lebih kecil dari appetite.',
-            'child_inherits' => 'Sub-kategori memakai risk appetite dan risk tolerance kategori induknya.',
+            'tolerance_field' => 'Tulis dalam satuan sasarannya, misalnya persentase capaian atau jumlah jam gangguan. Bukan batas skor kedua.',
+            'allows_acceptance' => 'Bila dimatikan, risiko kategori ini tidak boleh diterima dan wajib punya rencana mitigasi berapa pun besarannya.',
+            'child_inherits' => 'Sub-kategori memakai selera risiko dan toleransi kategori induknya.',
         ],
 
         'actions' => [
@@ -108,16 +133,19 @@ return [
 
     'matrix' => [
         'title' => 'Matriks Risiko',
-        'subtitle' => 'Skala kemungkinan dan dampak, level risiko, serta rentang skornya. Skor = kemungkinan × dampak.',
+        'subtitle' => 'Skala kemungkinan dan dampak, level risiko, serta rentang skornya. Besaran dibaca dari nilai sel matriks.',
         'empty' => 'Belum ada matriks risiko.',
         'active' => 'Aktif',
         'not_set' => 'Belum diisi',
         'levels_title' => 'Level risiko',
         'scale_title' => 'Skala :axis',
+        'cells_title' => 'Nilai sel matriks',
+        'cell_label' => 'Besaran untuk kemungkinan :likelihood dan dampak :impact',
+        'category_criteria_title' => 'Ukuran dampak per kategori',
         'heat_map_caption' => 'Baris: kemungkinan, kolom: dampak, isi sel: skor.',
         'cell_title' => 'Skor :score: :level',
         'ranges_invalid' => 'Rentang skor level harus berurutan tanpa celah atau tumpang tindih, mulai 1 sampai :max.',
-        'appetite_conflict' => 'Matriks tidak bisa diaktifkan karena skor maksimumnya :max lebih kecil dari risk appetite/tolerance kategori: :categories. Sesuaikan kategori tersebut terlebih dahulu.',
+        'appetite_conflict' => 'Matriks tidak bisa diaktifkan karena skor maksimumnya :max lebih kecil dari selera risiko kategori: :categories. Sesuaikan kategori tersebut terlebih dahulu.',
         'in_use' => 'Matriks :name sudah dipakai penilaian risiko sehingga tidak dapat dihapus.',
         'confirm_activate' => 'Aktifkan :name? Matriks yang aktif saat ini akan dinonaktifkan.',
         'confirm_delete' => 'Hapus matriks :name?',
@@ -145,6 +173,7 @@ return [
 
         'help' => [
             'levels' => 'Rentang skor harus mencakup 1 sampai :max tanpa celah atau tumpang tindih.',
+            'cells' => 'Isi seluruh sel dengan bilangan bulat positif. Besaran tertinggi menentukan batas atas rentang level.',
             'create' => 'Matriks baru dibuat dengan label dan level bawaan yang dapat diubah setelahnya. Matriks pertama otomatis aktif.',
         ],
 
@@ -168,7 +197,7 @@ return [
         'subtitle' => 'Periode penilaian bulanan, kuartalan, atau tahunan. Periode yang ditutup terkunci dari perubahan.',
         'empty' => 'Belum ada periode penilaian.',
         'overlap' => 'Rentang tanggal bertumpang tindih dengan periode :name yang bertipe sama.',
-        'in_use' => 'Periode :name sudah dipakai penilaian risiko sehingga tidak dapat dihapus.',
+        'in_use' => 'Periode :name sudah dipakai penilaian atau konteks risiko sehingga tidak dapat dihapus.',
         'closed_meta' => 'Ditutup :time oleh :user',
         'confirm_delete' => 'Hapus periode :name?',
         'close_title' => 'Tutup periode :name',
@@ -266,6 +295,21 @@ return [
             'saved' => 'Identitas organisasi disimpan.',
             'reset' => 'Identitas organisasi dikembalikan ke bawaan.',
         ],
+    ],
+
+    'risk_team' => [
+        'title' => 'Tim MR',
+        'subtitle' => 'Pemberi pendapat atas penerimaan risiko sebelum keputusan Direksi.',
+        'chairs' => 'Ketua Tim MR',
+        'no_chair' => 'Belum ada. Super Admin memberikan peran Ketua Tim MR dari menu Pengguna.',
+        'alternate' => 'Anggota pengganti',
+        'alternate_help' => 'Anggota Tim MR yang memberi pendapat bila risikonya berada di unit Ketua Tim MR. Pilih anggota dari unit lain.',
+        'none' => 'Belum ditunjuk',
+        'how_title' => 'Cara kerja',
+        'how' => 'Penerimaan risiko di atas selera risiko disetujui Risk Owner, diberi pendapat oleh Ketua Tim MR, lalu diputuskan Direksi. Pendapat bukan persetujuan. Tanpa pendapat, Direksi belum dapat memutuskan.',
+        'due_day' => 'Batas penerbitan laporan bulanan',
+        'due_day_help' => 'Tanggal pada bulan berikutnya, 1 sampai :max. Nilai awal 15.',
+        'saved' => 'Pengaturan Tim MR disimpan.',
     ],
 
     'notifications' => [

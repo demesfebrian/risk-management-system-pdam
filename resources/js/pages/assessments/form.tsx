@@ -17,7 +17,7 @@ import AppLayout from '@/layouts/app-layout';
 import type { MatrixData, Option, Score } from '@/types';
 
 type ScoreValue = { likelihood: string; impact: string; justification: string };
-type Control = { name: string; type: string; effectiveness: string; description: string };
+type Control = { name: string; type: string; design: string; effectiveness: string; description: string };
 
 type Values = {
     period_id: string;
@@ -35,9 +35,9 @@ type Props = {
     appetite: number | null;
     maxControls: number;
     scoreTypes: Array<{ value: string; label: string; required: boolean }>;
-    options: { periods: Option[]; controlTypes: Option[]; effectiveness: Option[] };
+    options: { periods: Option[]; controlTypes: Option[]; designs: Option[]; effectiveness: Option[] };
     library: Array<Option & { name: string; type: string; description: string }>;
-    defaults: { controlType: string; effectiveness: string };
+    defaults: { controlType: string; effectiveness: string; missingDesign: string; ineffective: string };
     urls: { risks: string; submit: string; cancel: string };
 };
 
@@ -61,7 +61,17 @@ export default function AssessmentForm({ risk, assessment, values, matrix, appet
         form.setData('scores', { ...form.data.scores, [type]: { ...form.data.scores[type], [field]: value } });
     };
     const setControl = (index: number, field: keyof Control, value: string) => {
-        form.setData('controls', form.data.controls.map((control, i) => (i === index ? { ...control, [field]: value } : control)));
+        form.setData(
+            'controls',
+            form.data.controls.map((control, i) => {
+                if (i !== index) {
+                    return control;
+                }
+                const next = { ...control, [field]: value };
+                // Desain T berarti tidak ada pengendalian, jadi efektivitas dikunci Tidak Efektif (juga diperiksa di server).
+                return field === 'design' && value === defaults.missingDesign ? { ...next, effectiveness: defaults.ineffective } : next;
+            }),
+        );
     };
 
     const submit = (event: FormEvent) => {
@@ -105,7 +115,7 @@ export default function AssessmentForm({ risk, assessment, values, matrix, appet
         <FormSection title={t('assessments.sections.controls')} description={t('assessments.help.controls')}>
             {form.data.controls.length === 0 && <p className="text-sm text-muted-foreground">{t('assessments.empty_controls')}</p>}
             {form.data.controls.map((control, index) => (
-                <div key={index} className="grid gap-3 rounded-lg border p-4 md:grid-cols-4">
+                <div key={index} className="grid gap-3 rounded-lg border p-4 md:grid-cols-5">
                     <Field id={`control-${index}-name`} label={t('assessments.fields.control_name')} required error={error(`controls.${index}.name`)} className="md:col-span-2">
                         {(aria) => <Input {...aria} autoComplete="off" value={control.name} onChange={(event) => setControl(index, 'name', event.target.value)} />}
                     </Field>
@@ -114,10 +124,10 @@ export default function AssessmentForm({ risk, assessment, values, matrix, appet
                     </Field>
                     <Field id={`control-${index}-effectiveness`} label={t('assessments.fields.effectiveness')} error={error(`controls.${index}.effectiveness`)}>
                         {(aria) => (
-                            <SelectField {...aria} value={control.effectiveness} onChange={(value) => setControl(index, 'effectiveness', value)} options={options.effectiveness} placeholder={t('master-data.choose')} />
+                            <SelectField {...aria} value={control.effectiveness} onChange={(value) => setControl(index, 'effectiveness', value)} options={options.effectiveness} placeholder={t('master-data.choose')} disabled={control.design === defaults.missingDesign} />
                         )}
                     </Field>
-                    <div className="flex items-start gap-2 md:col-span-4">
+                    <div className="flex items-start gap-2 md:col-span-5">
                         <Field id={`control-${index}-description`} label={t('assessments.fields.control_description')} labelClassName="sr-only" error={error(`controls.${index}.description`)} className="flex-1">
                             {(aria) => (
                                 <Textarea
@@ -156,7 +166,7 @@ export default function AssessmentForm({ risk, assessment, values, matrix, appet
                                         onChange={(id) => {
                                             const template = library.find((item) => item.value === id);
                                             if (template) {
-                                                form.setData('controls', [...form.data.controls, { name: template.name, type: template.type, effectiveness: defaults.effectiveness, description: template.description }]);
+                                                form.setData('controls', [...form.data.controls, { name: template.name, type: template.type, design: '', effectiveness: defaults.effectiveness, description: template.description }]);
                                             }
                                         }}
                                         options={library}
@@ -170,7 +180,7 @@ export default function AssessmentForm({ risk, assessment, values, matrix, appet
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => form.setData('controls', [...form.data.controls, { name: '', type: defaults.controlType, effectiveness: defaults.effectiveness, description: '' }])}
+                        onClick={() => form.setData('controls', [...form.data.controls, { name: '', type: defaults.controlType, design: '', effectiveness: defaults.effectiveness, description: '' }])}
                     >
                         <Plus aria-hidden="true" />
                         {t('assessments.actions.add_control')}

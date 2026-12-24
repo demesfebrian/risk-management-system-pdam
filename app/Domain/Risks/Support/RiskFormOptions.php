@@ -7,6 +7,7 @@ namespace App\Domain\Risks\Support;
 use App\Domain\Incidents\Enums\IncidentStatus;
 use App\Domain\Incidents\Models\Incident;
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Users\Models\User;
@@ -65,6 +66,27 @@ final class RiskFormOptions
             ->flatMap(fn (RiskCategory $category): array => [$category->id, ...$category->children->pluck('id')->all()])
             ->values()
             ->all();
+    }
+
+    /**
+     * Area proses aktif, ditambah area risiko saat ini walau sudah nonaktif.
+     *
+     * @return Collection<int, ProcessArea>
+     */
+    public static function processAreas(?Risk $risk = null): Collection
+    {
+        return ProcessArea::query()
+            ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $risk?->process_area_id))
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public static function processAreaIds(?Risk $risk = null): array
+    {
+        return self::processAreas($risk)->pluck('id')->all();
     }
 
     /**

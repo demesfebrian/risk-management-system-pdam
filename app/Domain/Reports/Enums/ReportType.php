@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports\Enums;
 
-// FR-RP-05: lima laporan standar.
+// FR-RP-05: laporan standar, termasuk Formulir D.10 (peta risiko) dan D.5 (pemantauan) Buku Pedoman.
 enum ReportType: string
 {
     case RiskRegister = 'risk_register';
     case RiskProfile = 'risk_profile';
+    case RiskMap = 'risk_map';
+    case RiskMonitoring = 'risk_monitoring';
     case TreatmentStatus = 'treatment_status';
     case Kri = 'kri';
     case LossEvents = 'loss_events';
@@ -25,12 +27,12 @@ enum ReportType: string
 
     public function usesPeriod(): bool
     {
-        return $this === self::RiskRegister || $this === self::RiskProfile;
+        return in_array($this, [self::RiskRegister, self::RiskProfile, self::RiskMap], true);
     }
 
     public function usesDateRange(): bool
     {
-        return $this === self::LossEvents;
+        return $this === self::LossEvents || $this === self::RiskMonitoring;
     }
 
     public function fileSlug(): string

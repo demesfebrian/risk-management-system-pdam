@@ -28,7 +28,7 @@ class UpdateRiskAction
 
         return DB::transaction(function () use ($risk, $data): Risk {
             $risk->fill($data->toAttributes())->save();
-            $this->syncFactors->execute($risk, $data->causes, $data->impacts);
+            $this->syncFactors->execute($risk, $data->causes, $data->impacts, $data->causeTypes);
 
             return $risk;
         });

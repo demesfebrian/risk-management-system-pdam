@@ -25,6 +25,10 @@ type Props = {
         unit: string;
         categoryParent: string | null;
         category: string;
+        processArea: string | null;
+        publicHealth: boolean;
+        acceptanceAllowed: boolean;
+        contextObjective: { summary: string; period: string; href: string } | null;
         objective: string | null;
         sopCode: string | null;
         sopReference: string | null;
@@ -33,11 +37,14 @@ type Props = {
         creator: string;
         createdAt: string;
         status: StatusValue;
+        needsReassessment: boolean;
+        acceptanceExpired: boolean;
         causes: string[];
+        causeTypes: Array<string | null>;
         impacts: string[];
     };
     scoreTypes: Array<{ value: string; label: string }>;
-    assessments: Array<{ id: number; href: string; period: string; exceedsAppetite: boolean; scores: Record<string, Score | null>; status: StatusValue }>;
+    assessments: Array<{ id: number; href: string; period: string; matrix: string; exceedsAppetite: boolean; scores: Record<string, Score | null>; status: StatusValue }>;
     treatments: TreatmentRow[];
     kris: KriRow[];
     incidents: IncidentRow[] | null;
@@ -84,9 +91,13 @@ export default function RiskShow({ risk, scoreTypes, assessments, treatments, kr
                     </>
                 }
             >
-                <div className="pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                     <Status status={risk.status} />
+                    {risk.needsReassessment && <StatusBadge tone="warning">{t('risks.reassessment.badge')}</StatusBadge>}
+                    {risk.acceptanceExpired && <StatusBadge tone="warning">{t('risks.acceptance_expired.badge')}</StatusBadge>}
                 </div>
+                {risk.needsReassessment && <p className="text-sm text-muted-foreground">{t('risks.reassessment.help')}</p>}
+                {risk.acceptanceExpired && <p className="text-sm text-muted-foreground">{t('risks.acceptance_expired.help')}</p>}
             </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-12">
@@ -109,6 +120,24 @@ export default function RiskShow({ risk, scoreTypes, assessments, treatments, kr
                                                 )}
                                                 {risk.category}
                                             </>
+                                        ),
+                                    },
+                                    { label: t('risks.fields.process_area'), value: risk.processArea ?? '–' },
+                                    {
+                                        label: t('risks.fields.acceptance'),
+                                        value: risk.acceptanceAllowed ? t('risks.acceptance.allowed') : `${t('risks.acceptance.not_allowed')}${risk.publicHealth ? ` (${t('risks.fields.public_health')})` : ''}`,
+                                    },
+                                    {
+                                        label: t('risks.fields.context_objective'),
+                                        value: risk.contextObjective ? (
+                                            <>
+                                                <Link href={risk.contextObjective.href} className="underline underline-offset-4">
+                                                    {risk.contextObjective.summary}
+                                                </Link>{' '}
+                                                · {risk.contextObjective.period}
+                                            </>
+                                        ) : (
+                                            t('risks.help.context_objective_none')
                                         ),
                                     },
                                     { label: t('risks.fields.objective'), value: risk.objective ?? '–' },
@@ -145,6 +174,7 @@ export default function RiskShow({ risk, scoreTypes, assessments, treatments, kr
                                         <TableCell className="whitespace-normal">
                                             <Link href={assessment.href} className="font-medium hover:underline">
                                                 {assessment.period}
+                                                <span className="block text-xs font-normal text-muted-foreground">{t('assessments.fields.matrix')}: {assessment.matrix}</span>
                                             </Link>
                                             {assessment.exceedsAppetite && (
                                                 <div className="mt-1">
@@ -211,6 +241,7 @@ export default function RiskShow({ risk, scoreTypes, assessments, treatments, kr
                                 <ol className="grid list-decimal gap-2 pl-5 text-sm">
                                     {risk[section].map((item, index) => (
                                         <li key={index} className="whitespace-pre-line">
+                                            {section === 'causes' && risk.causeTypes[index] && <span className="mr-2 rounded border px-1.5 py-0.5 text-xs font-medium">{risk.causeTypes[index]}</span>}
                                             {item}
                                         </li>
                                     ))}

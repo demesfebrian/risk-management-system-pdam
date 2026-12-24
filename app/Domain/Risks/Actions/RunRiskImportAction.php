@@ -8,7 +8,6 @@ use App\Domain\Assessments\Actions\CreateRiskAssessmentAction;
 use App\Domain\Assessments\Data\ControlData;
 use App\Domain\Assessments\Data\RiskAssessmentData;
 use App\Domain\Assessments\Data\ScoreInput;
-use App\Domain\Assessments\Enums\ControlEffectiveness;
 use App\Domain\Assessments\Enums\ControlType;
 use App\Domain\Audit\Support\AuditContext;
 use App\Domain\MasterData\Exceptions\NoActiveRiskMatrixException;
@@ -114,7 +113,7 @@ class RunRiskImportAction
             residual: new ScoreInput($assessment->residualLikelihood, $assessment->residualImpact, $assessment->residualFromInherent ? __('risks.import.residual_justification') : $justification),
             target: null,
             controls: array_map(
-                fn (string $name): ControlData => new ControlData($name, ControlType::Preventive, ControlEffectiveness::PartiallyEffective, $controlNote),
+                fn (array $control): ControlData => new ControlData($control['name'], ControlType::Preventive, $control['effectiveness'], $controlNote, $control['design']),
                 $assessment->controls,
             ),
         );

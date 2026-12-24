@@ -16,6 +16,7 @@ final readonly class ReportFilters
         public ?int $categoryId = null,
         public ?CarbonImmutable $from = null,
         public ?CarbonImmutable $to = null,
+        public ?int $processAreaId = null,
     ) {
     }
 
@@ -27,11 +28,11 @@ final readonly class ReportFilters
         $int = fn (string $key): ?int => isset($data[$key]) && $data[$key] !== '' ? (int) $data[$key] : null;
         $date = fn (string $key): ?CarbonImmutable => isset($data[$key]) && $data[$key] !== '' ? CarbonImmutable::parse((string) $data[$key]) : null;
 
-        return new self($int('period_id'), $int('unit_id'), $int('category_id'), $date('from'), $date('to'));
+        return new self($int('period_id'), $int('unit_id'), $int('category_id'), $date('from'), $date('to'), $int('process_area_id'));
     }
 
     /**
-     * @return array{period_id: ?int, unit_id: ?int, category_id: ?int, from: ?string, to: ?string}
+     * @return array{period_id: ?int, unit_id: ?int, category_id: ?int, from: ?string, to: ?string, process_area_id: ?int}
      */
     public function toArray(): array
     {
@@ -41,6 +42,7 @@ final readonly class ReportFilters
             'category_id' => $this->categoryId,
             'from' => $this->from?->toDateString(),
             'to' => $this->to?->toDateString(),
+            'process_area_id' => $this->processAreaId,
         ];
     }
 
@@ -73,6 +75,6 @@ final readonly class ReportFilters
 
     public function toDashboardFilters(): DashboardFilters
     {
-        return new DashboardFilters($this->periodId, $this->unitId, $this->categoryId);
+        return new DashboardFilters($this->periodId, $this->unitId, $this->categoryId, $this->processAreaId);
     }
 }

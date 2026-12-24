@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Treatments;
 
+use App\Domain\Treatments\Data\ProgressDetails;
 use App\Domain\Treatments\Models\RiskTreatment;
 use App\Domain\Treatments\Models\TreatmentProgressUpdate;
 use App\Domain\Users\Models\User;
@@ -35,6 +36,9 @@ class ProgressUpdateRequest extends FormRequest
         return [
             'progress' => ['required', 'integer', 'min:0', 'max:100'],
             'note' => ['required', 'string', 'max:2000'],
+            'realization' => ['nullable', 'string', 'max:2000'],
+            'obstacles' => ['nullable', 'string', 'max:2000'],
+            'follow_up' => ['nullable', 'string', 'max:2000'],
         ];
     }
 
@@ -46,6 +50,9 @@ class ProgressUpdateRequest extends FormRequest
         return [
             'progress' => __('treatments.fields.progress'),
             'note' => __('treatments.fields.note'),
+            'realization' => __('treatments.fields.realization'),
+            'obstacles' => __('treatments.fields.obstacles'),
+            'follow_up' => __('treatments.fields.follow_up'),
         ];
     }
 
@@ -57,5 +64,12 @@ class ProgressUpdateRequest extends FormRequest
     public function note(): string
     {
         return trim((string) $this->validated('note'));
+    }
+
+    public function details(): ProgressDetails
+    {
+        $text = fn (string $key): ?string => filled($this->validated($key)) ? trim((string) $this->validated($key)) : null;
+
+        return new ProgressDetails($text('realization'), $text('obstacles'), $text('follow_up'));
     }
 }

@@ -116,7 +116,7 @@ export default function RiskKriShow({ riskKri, risk, chart, values, today, workf
             </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-12">
-                <div className="grid content-start gap-6 lg:col-span-7">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-7">
                     <SectionCard title={t('kri.definition')}>
                         <CardContent className="grid gap-3 py-4">
                             <DetailList
@@ -186,8 +186,9 @@ export default function RiskKriShow({ riskKri, risk, chart, values, today, workf
                                                 <Status status={row.signal} />
                                             </TableCell>
                                             <TableCell className="min-w-40 whitespace-normal">{row.noteShort}</TableCell>
-                                            <TableCell>
-                                                <Person name={row.creator} /> · <span className="tabular-nums">{row.at}</span>
+                                            <TableCell className="whitespace-normal">
+                                                <Person name={row.creator} />
+                                                <span className="block text-xs text-muted-foreground tabular-nums">{row.at}</span>
                                             </TableCell>
                                             {can.recordValue && (
                                                 <TableCell className="text-right">
@@ -236,7 +237,7 @@ export default function RiskKriShow({ riskKri, risk, chart, values, today, workf
                     </SectionCard>
                 </div>
 
-                <div className="grid content-start gap-6 lg:col-span-5">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-5">
                     <WorkflowPanel workflow={workflow} />
                 </div>
             </div>

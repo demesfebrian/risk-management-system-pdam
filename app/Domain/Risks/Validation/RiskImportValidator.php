@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Risks\Validation;
 
+use App\Domain\Assessments\Enums\ControlDesign;
+use App\Domain\Assessments\Enums\ControlEffectiveness;
 use App\Domain\Assessments\Models\RiskAssessment;
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskMatrix;
 use App\Domain\MasterData\Models\RiskPeriod;
@@ -15,6 +18,7 @@ use App\Domain\Risks\Data\RiskImportError;
 use App\Domain\Risks\Data\RiskImportResult;
 use App\Domain\Risks\Enums\RiskImportColumn;
 use App\Domain\Risks\Models\Risk;
+use App\Domain\Risks\Models\RiskCause;
 use App\Domain\Users\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -32,11 +36,21 @@ class RiskImportValidator
         'control' => 255,
     ];
 
+    // Singkatan pada Formulir D.3 Buku Pedoman.
+    private const array EFFECTIVENESS = [
+        'E' => ControlEffectiveness::Effective,
+        'KE' => ControlEffectiveness::PartiallyEffective,
+        'TE' => ControlEffectiveness::Ineffective,
+    ];
+
     /** @var array<string, OrgUnit> */
     private array $units = [];
 
     /** @var array<string, RiskCategory> */
     private array $categories = [];
+
+    /** @var array<string, ProcessArea> */
+    private array $areas = [];
 
     /** @var array<int, Collection<int, User>> */
     private array $owners = [];
@@ -66,6 +80,12 @@ class RiskImportValidator
             ->where('is_active', true)
             ->get()
             ->keyBy(fn (RiskCategory $category): string => mb_strtoupper($category->code))
+            ->all();
+
+        $this->areas = ProcessArea::query()
+            ->where('is_active', true)
+            ->get()
+            ->keyBy(fn (ProcessArea $area): string => mb_strtolower($area->name))
             ->all();
 
         $valid = [];
@@ -110,6 +130,14 @@ class RiskImportValidator
             }
         }
 
+        $area = null;
+        if ($value(RiskImportColumn::ProcessArea) !== '') {
+            $area = $this->areas[mb_strtolower($value(RiskImportColumn::ProcessArea))] ?? null;
+            if ($area === null) {
+                $this->fail($row, RiskImportColumn::ProcessArea, __('risks.import.errors.unknown_process_area', ['name' => $value(RiskImportColumn::ProcessArea)]));
+            }
+        }
+
         $owner = null;
         if ($unit !== null && $value(RiskImportColumn::OwnerUsername) !== '') {
             $username = mb_strtolower($value(RiskImportColumn::OwnerUsername));
@@ -136,12 +164,14 @@ class RiskImportValidator
         $this->checkLength($row, RiskImportColumn::Description, $value(RiskImportColumn::Description), self::MAX_LENGTH['description']);
         $this->checkLength($row, RiskImportColumn::Objective, $value(RiskImportColumn::Objective), self::MAX_LENGTH['objective']);
         $causes = $this->factors($row, RiskImportColumn::Causes, $value(RiskImportColumn::Causes));
+        $causeTypes = $this->codes($row, RiskImportColumn::CauseTypes, $value(RiskImportColumn::CauseTypes), count($causes), RiskCause::CONTROLLABILITY);
+        $publicHealth = $this->yesNo($row, RiskImportColumn::PublicHealth, $value(RiskImportColumn::PublicHealth));
         $impacts = $this->factors($row, RiskImportColumn::Impacts, $value(RiskImportColumn::Impacts));
         $this->checkLength($row, RiskImportColumn::SopCode, $value(RiskImportColumn::SopCode), self::MAX_LENGTH['sop_code']);
         $this->checkLength($row, RiskImportColumn::SopReference, $value(RiskImportColumn::SopReference), self::MAX_LENGTH['sop_reference']);
         $assessment = $this->assessment($row, $value);
 
-        if (count($this->errors) > $errorCount || $unit === null || $category === null || $owner === null || $identifiedAt === null) {
+        if (count($this->errors) > $errorCount || $unit === null || $category === null || $area === null || $owner === null || $identifiedAt === null) {
             return null;
         }
 
@@ -157,6 +187,9 @@ class RiskImportValidator
             impacts: $impacts,
             sopCode: $value(RiskImportColumn::SopCode) !== '' ? $value(RiskImportColumn::SopCode) : null,
             sopReference: $value(RiskImportColumn::SopReference) !== '' ? $value(RiskImportColumn::SopReference) : null,
+            processAreaId: $area->id,
+            causeTypes: $causeTypes,
+            publicHealth: $publicHealth,
         );
 
         return ['data' => $data, 'assessment' => $assessment];
@@ -203,6 +236,8 @@ class RiskImportValidator
         $residual = [$this->score($row, RiskImportColumn::ResidualLikelihood, $value(RiskImportColumn::ResidualLikelihood), $this->matrix?->likelihood_size), $this->score($row, RiskImportColumn::ResidualImpact, $value(RiskImportColumn::ResidualImpact), $this->matrix?->impact_size)];
         $controls = $this->factors($row, RiskImportColumn::Controls, $value(RiskImportColumn::Controls), RiskAssessment::MAX_CONTROLS, self::MAX_LENGTH['control']);
 
+        $ratedControls = $this->ratedControls($row, $controls, $value);
+
         $hasInherent = $inherent[0] !== null || $inherent[1] !== null;
         $hasResidual = $residual[0] !== null || $residual[1] !== null;
 
@@ -224,7 +259,7 @@ class RiskImportValidator
         if ($this->matrix === null) {
             $this->fail($row, RiskImportColumn::InherentLikelihood, __('risks.import.errors.no_matrix'));
         }
-        if (count($this->errors) > $errorCount || $this->period === null || $inherent[0] === null || $inherent[1] === null) {
+        if (count($this->errors) > $errorCount || $this->period === null || $this->matrix === null || $inherent[0] === null || $inherent[1] === null) {
             return null;
         }
 
@@ -233,13 +268,112 @@ class RiskImportValidator
         if ($residual[0] === null || $residual[1] === null) {
             return null;
         }
-        if ($residual[0] * $residual[1] > $inherent[0] * $inherent[1]) {
+        if ($this->matrix->scoreFor($residual[0], $residual[1]) > $this->matrix->scoreFor($inherent[0], $inherent[1])) {
             $this->fail($row, RiskImportColumn::ResidualLikelihood, __('risks.import.errors.residual_above_inherent'));
 
             return null;
         }
 
-        return new RiskImportAssessment($this->period->id, $inherent[0], $inherent[1], $residual[0], $residual[1], $fromInherent, $controls);
+        return new RiskImportAssessment($this->period->id, $inherent[0], $inherent[1], $residual[0], $residual[1], $fromInherent, $ratedControls);
+    }
+
+    /**
+     * Efektivitas yang kosong diisi nilai sementara yang ditinjau Risk Officer; Desain T selalu Tidak Efektif.
+     *
+     * @param  list<string>  $controls
+     * @param  callable(RiskImportColumn): string  $value
+     * @return list<array{name: string, design: ControlDesign, effectiveness: ControlEffectiveness}>
+     */
+    private function ratedControls(int $row, array $controls, callable $value): array
+    {
+        if ($controls === []) {
+            foreach ([RiskImportColumn::ControlDesigns, RiskImportColumn::ControlEffectiveness] as $column) {
+                if ($value($column) !== '') {
+                    $this->fail($row, $column, __('risks.import.errors.controls_required'));
+                }
+            }
+
+            return [];
+        }
+
+        if ($value(RiskImportColumn::ControlDesigns) === '') {
+            $this->fail($row, RiskImportColumn::ControlDesigns, __('risks.import.errors.design_required'));
+
+            return [];
+        }
+
+        $designs = $this->codes($row, RiskImportColumn::ControlDesigns, $value(RiskImportColumn::ControlDesigns), count($controls), array_column(ControlDesign::cases(), 'value'));
+        $ratings = $this->codes($row, RiskImportColumn::ControlEffectiveness, $value(RiskImportColumn::ControlEffectiveness), count($controls), array_keys(self::EFFECTIVENESS));
+
+        $rated = [];
+        foreach ($controls as $index => $name) {
+            $design = ControlDesign::tryFrom($designs[$index] ?? '');
+            if ($design === null) {
+                continue;
+            }
+
+            $effectiveness = isset($ratings[$index])
+                ? self::EFFECTIVENESS[$ratings[$index]]
+                : ($design === ControlDesign::Missing ? ControlEffectiveness::Ineffective : ControlEffectiveness::PartiallyEffective);
+
+            if (! $design->allows($effectiveness)) {
+                $this->fail($row, RiskImportColumn::ControlEffectiveness, __('risks.import.errors.design_missing', ['control' => mb_strimwidth($name, 0, 60, '...')]));
+            }
+
+            $rated[] = ['name' => $name, 'design' => $design, 'effectiveness' => $effectiveness];
+        }
+
+        return $rated;
+    }
+
+    /**
+     * Satu kode per butir dengan urutan yang sama, atau satu kode saja yang berlaku untuk semua butir.
+     *
+     * @param  list<string>  $allowed
+     * @return list<string>
+     */
+    private function codes(int $row, RiskImportColumn $column, string $value, int $itemCount, array $allowed): array
+    {
+        $codes = array_values(array_filter(array_map(
+            fn (string $line): string => mb_strtoupper(trim($line)),
+            preg_split('/\R/u', $value) ?: [],
+        ), fn (string $line): bool => $line !== ''));
+
+        if ($codes === []) {
+            return [];
+        }
+
+        if (array_diff($codes, $allowed) !== []) {
+            $this->fail($row, $column, __('risks.import.errors.invalid_code', ['codes' => implode(', ', $allowed)]));
+
+            return [];
+        }
+
+        if (count($codes) === 1) {
+            return array_fill(0, max($itemCount, 1), $codes[0]);
+        }
+
+        if (count($codes) !== $itemCount) {
+            $this->fail($row, $column, __('risks.import.errors.code_count', ['count' => $itemCount]));
+
+            return [];
+        }
+
+        return $codes;
+    }
+
+    private function yesNo(int $row, RiskImportColumn $column, string $value): bool
+    {
+        $answer = mb_strtolower($value);
+        if (in_array($answer, ['', 'tidak', 'no'], true)) {
+            return false;
+        }
+
+        if (! in_array($answer, ['ya', 'yes'], true)) {
+            $this->fail($row, $column, __('risks.import.errors.invalid_yes_no'));
+        }
+
+        return true;
     }
 
     private function score(int $row, RiskImportColumn $column, string $value, ?int $max): ?int

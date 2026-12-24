@@ -47,14 +47,27 @@ return [
         'completed_at' => 'Tanggal selesai',
         'created_by' => 'Dibuat oleh',
         'note' => 'Catatan progres',
+        'realization' => 'Realisasi',
+        'obstacles' => 'Kendala',
+        'follow_up' => 'Tindak lanjut',
         'evidence' => 'Bukti pendukung',
         'requested_due_date' => 'Tenggat baru',
         'previous_due_date' => 'Tenggat lama',
         'reason' => 'Alasan perpanjangan',
         'acceptance_justification' => 'Justifikasi penerimaan risiko',
+        'valid_until' => 'Berlaku sampai',
+        'residual' => 'Besaran dan level residual',
+        'options_considered' => 'Pilihan penanganan yang dipertimbangkan',
+        'ongoing_controls' => 'Pengendalian yang tetap berjalan',
+        'monitored_kris' => 'KRI yang dipantau',
     ],
 
     'help' => [
+        'acceptance_not_allowed' => 'Risiko ini tidak boleh diterima karena kategorinya atau karena menyangkut kesehatan masyarakat atau mutu air. Respons Terima tidak tersedia; wajib ada rencana mitigasi.',
+        'valid_until' => 'Paling lama satu tahun. Setelah lewat, penerimaan tidak lagi menutup selisih terhadap selera risiko.',
+        'options_considered' => 'Tulis pilihan yang sudah dipertimbangkan (hindari, kurangi, alihkan) dan alasan tidak dipilih.',
+        'ongoing_controls' => 'Satu pengendalian per baris.',
+        'monitored_kris' => 'Satu KRI per baris.',
         'pic' => 'Pengguna aktif di unit risiko, unit induknya, atau sub-unitnya.',
         'no_pic' => 'Belum ada pengguna aktif di unit ini. Minta Super Admin membuat akun PIC terlebih dahulu.',
         'budget' => 'Opsional. Isi angka tanpa titik pemisah ribuan.',
@@ -63,7 +76,7 @@ return [
         'verified_progress' => 'Progres yang ditampilkan adalah update terakhir yang sudah diverifikasi Risk Owner.',
         'extension' => 'Tenggat baru harus lebih lambat dari tenggat saat ini dan berlaku setelah disetujui Risk Owner.',
         'acceptance_owner' => 'Residual pada penilaian terakhir tidak melebihi risk appetite, sehingga penerimaan risiko cukup disetujui Risk Owner.',
-        'acceptance_direksi' => 'Residual pada penilaian terakhir melebihi risk appetite. Penerimaan risiko harus disetujui Risk Owner, kemudian Direksi.',
+        'acceptance_direksi' => 'Residual pada penilaian terakhir melebihi risk appetite. Penerimaan risiko harus disetujui Risk Owner, diberi pendapat oleh Ketua Tim MR, lalu diputuskan Direksi.',
     ],
 
     'filters' => [
@@ -79,6 +92,7 @@ return [
         'save_draft' => 'Simpan draft',
         'add_progress' => 'Buat update progres',
         'request_extension' => 'Ajukan perpanjangan',
+        'pdf' => 'Cetak Berita Acara',
         'open' => 'Buka',
     ],
 
@@ -86,7 +100,43 @@ return [
         'title' => 'Penerimaan risiko',
         'route' => 'Jalur persetujuan',
         'route_owner' => 'Risk Owner',
-        'route_direksi' => 'Risk Owner, kemudian Direksi',
+        'route_direksi' => 'Risk Owner, pendapat Ketua Tim MR, kemudian Direksi',
+        'expired' => 'Masa berlaku habis',
+    ],
+
+    'opinion' => [
+        'title' => 'Pendapat Ketua Tim MR',
+        'short' => 'Pendapat',
+        'field' => 'Pendapat',
+        'help' => 'Pendapat ini menjadi bahan keputusan Direksi dan bukan persetujuan. Setelah dikirim tidak dapat diubah.',
+        'save' => 'Kirim pendapat',
+        'waiting' => 'Menunggu pendapat dari :names. Direksi baru dapat memutuskan setelah pendapat diberikan.',
+        'no_giver' => 'Belum ada yang berhak memberi pendapat. Risk Admin perlu menunjuk anggota pengganti di Data Master, Tim MR.',
+        'previous' => 'pengajuan sebelumnya',
+        'capacity' => [
+            'chair' => 'Ketua Tim MR',
+            'alternate' => 'Anggota Tim MR (pengganti)',
+        ],
+    ],
+
+    'pdf' => [
+        'title' => 'Berita Acara Penerimaan Risiko',
+        'draft' => 'DRAFT: belum disetujui. Status saat dicetak: :status.',
+        'printed_at' => 'Dicetak',
+        'risk' => 'Kode dan judul risiko',
+        'category' => 'Kategori',
+        'reason' => 'Alasan penerimaan',
+        'statement' => 'Pernyataan',
+        'statement_ok' => 'Risiko ini tidak termasuk risiko yang tidak ditoleransi (kesehatan, keselamatan, dan hukum).',
+        'statement_fail' => 'Risiko ini termasuk risiko yang tidak boleh diterima menurut kategorinya atau karena menyangkut kesehatan masyarakat.',
+        'stages' => 'Persetujuan dan pendapat',
+        'decision' => 'Keputusan',
+        'account' => 'Nama akun',
+        'role' => 'Peran',
+        'time' => 'Waktu',
+        'note' => 'Catatan',
+        'electronic' => 'Disetujui secara elektronik melalui aplikasi.',
+        'empty' => 'Belum diisi',
     ],
 
     'progress' => [
@@ -112,6 +162,9 @@ return [
     ],
 
     'errors' => [
+        'acceptance_not_allowed' => 'Risiko ini tidak boleh diterima (kategori atau menyangkut kesehatan masyarakat). Susun rencana mitigasi.',
+        'opinion_not_awaited' => 'Penerimaan risiko ini tidak sedang menunggu pendapat. Muat ulang halaman lalu coba lagi.',
+        'valid_until_range' => 'Masa berlaku penerimaan risiko paling lama satu tahun sejak hari ini.',
         'pending_children' => 'Selesaikan dulu update progres atau permintaan perpanjangan yang masih berjalan sebelum membuka revisi.',
         'treatment_not_active' => 'Rencana aksi belum disetujui atau sudah selesai.',
         'evidence_required' => 'Lampirkan minimal satu bukti pendukung sebelum mengajukan update progres.',
@@ -125,5 +178,6 @@ return [
         'created' => 'Rencana mitigasi disimpan sebagai Draft.',
         'updated' => 'Rencana mitigasi disimpan.',
         'deleted' => 'Rencana mitigasi dihapus.',
+        'opinion_given' => 'Pendapat dikirim. Penerimaan risiko diteruskan ke Direksi.',
     ],
 ];

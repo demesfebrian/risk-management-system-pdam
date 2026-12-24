@@ -21,9 +21,10 @@ type CategoryRow = {
     description: string | null;
     parentId: string;
     appetite: number | null;
-    tolerance: number | null;
+    tolerance: string | null;
     inherited: boolean;
     hasChildren: boolean;
+    allowsAcceptance: boolean;
     isActive: boolean;
     can: { update: boolean; delete: boolean };
     urls: { update: string; destroy: string };
@@ -78,7 +79,7 @@ export default function Categories({ filters, options, groups, maxScore, can, ur
                                 <TableHead>{t('master-data.categories.fields.code')}</TableHead>
                                 <TableHead>{t('master-data.categories.fields.name')}</TableHead>
                                 <TableHead className="text-right">{t('master-data.categories.fields.appetite')}</TableHead>
-                                <TableHead className="text-right">{t('master-data.categories.fields.tolerance')}</TableHead>
+                                <TableHead>{t('master-data.categories.fields.tolerance')}</TableHead>
                                 <TableHead>{t('master-data.categories.fields.status')}</TableHead>
                                 <TableHead>
                                     <span className="sr-only">{t('app.actions.label')}</span>
@@ -105,11 +106,12 @@ export default function Categories({ filters, options, groups, maxScore, can, ur
                                                     </div>
                                                     {category.description && <div className={cn('text-xs text-muted-foreground', !isParent && 'pl-5')}>{category.description}</div>}
                                                 </TableCell>
-                                                {(['appetite', 'tolerance'] as const).map((key) => (
-                                                    <TableCell key={key} className={cn('text-right tabular-nums', category.inherited && 'text-muted-foreground')} title={category.inherited ? t('master-data.categories.inherited') : undefined}>
-                                                        {category[key] ?? '–'}
-                                                    </TableCell>
-                                                ))}
+                                                <TableCell className={cn('text-right tabular-nums', category.inherited && 'text-muted-foreground')} title={category.inherited ? t('master-data.categories.inherited') : undefined}>
+                                                    {category.appetite ?? '–'}
+                                                </TableCell>
+                                                <TableCell className={cn('min-w-64 text-sm whitespace-normal', category.inherited && 'text-muted-foreground')} title={category.inherited ? t('master-data.categories.inherited') : undefined}>
+                                                    {category.tolerance ?? '–'}
+                                                </TableCell>
                                                 <TableCell>
                                                     <StatusBadge tone={category.isActive ? 'success' : 'neutral'}>{t(`master-data.status.${category.isActive ? 'active' : 'inactive'}`)}</StatusBadge>
                                                 </TableCell>
@@ -166,7 +168,8 @@ function CategoryForm({ category, initialParentId, parents, maxScore, storeUrl, 
         description: category?.description ?? '',
         parent_id: initialParentId,
         appetite: category && !category.inherited && category.appetite !== null ? String(category.appetite) : '',
-        tolerance: category && !category.inherited && category.tolerance !== null ? String(category.tolerance) : '',
+        tolerance_description: category && !category.inherited && category.tolerance !== null ? category.tolerance : '',
+        allows_acceptance: category?.allowsAcceptance ?? true,
         is_active: category?.isActive ?? true,
     });
     const isTopLevel = form.data.parent_id === '';
@@ -212,17 +215,18 @@ function CategoryForm({ category, initialParentId, parents, maxScore, storeUrl, 
                 {(aria) => <Textarea {...aria} rows={2} value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} />}
             </Field>
             {isTopLevel ? (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4">
                     <Field id="category-appetite" label={t('master-data.categories.fields.appetite')} help={t('master-data.categories.help.appetite_field')} error={form.errors.appetite}>
                         {(aria) => <Input {...aria} type="number" min={1} max={maxScore} step={1} inputMode="numeric" value={form.data.appetite} onChange={(event) => form.setData('appetite', event.target.value)} />}
                     </Field>
-                    <Field id="category-tolerance" label={t('master-data.categories.fields.tolerance')} help={t('master-data.categories.help.tolerance_field')} error={form.errors.tolerance}>
-                        {(aria) => <Input {...aria} type="number" min={1} max={maxScore} step={1} inputMode="numeric" value={form.data.tolerance} onChange={(event) => form.setData('tolerance', event.target.value)} />}
+                    <Field id="category-tolerance" label={t('master-data.categories.fields.tolerance')} help={t('master-data.categories.help.tolerance_field')} error={form.errors.tolerance_description}>
+                        {(aria) => <Textarea {...aria} rows={3} value={form.data.tolerance_description} onChange={(event) => form.setData('tolerance_description', event.target.value)} />}
                     </Field>
                 </div>
             ) : (
                 <p className="text-sm text-muted-foreground">{t('master-data.categories.help.child_inherits')}</p>
             )}
+            {!form.data.parent_id && <ActiveCheckbox id="category-acceptance" checked={form.data.allows_acceptance} onChange={(checked) => form.setData('allows_acceptance', checked)} label={t('master-data.categories.fields.allows_acceptance')} help={t('master-data.categories.help.allows_acceptance')} />}
             <ActiveCheckbox id="category-active" checked={form.data.is_active} onChange={(checked) => form.setData('is_active', checked)} label={t('master-data.status.active')} />
         </FormDialog>
     );

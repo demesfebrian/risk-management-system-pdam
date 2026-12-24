@@ -21,6 +21,10 @@ type Values = {
     due_date: string;
     budget: string;
     expected_output: string;
+    valid_until: string;
+    options_considered: string;
+    ongoing_controls: string;
+    monitored_kris: string;
 };
 
 type Props = {
@@ -29,12 +33,14 @@ type Props = {
     values: Values;
     needsDireksi: boolean;
     acceptValue: string;
+    acceptanceAllowed: boolean;
+    acceptanceMaxDate: string;
     options: { responses: Option[]; pics: Option[] };
     urls: { submit: string; cancel: string };
 };
 
 // FR-RT-01, FR-RT-02, FR-RT-07: respons Terima hanya memerlukan justifikasi, tanpa rencana aksi.
-export default function TreatmentForm({ isEdit, risk, values, needsDireksi, acceptValue, options, urls }: Props) {
+export default function TreatmentForm({ isEdit, risk, values, needsDireksi, acceptValue, acceptanceAllowed, acceptanceMaxDate, options, urls }: Props) {
     const { t } = useTranslation();
     const form = useForm<Values>(values);
     const title = isEdit ? t('treatments.actions.edit') : t('treatments.actions.create');
@@ -62,21 +68,33 @@ export default function TreatmentForm({ isEdit, risk, values, needsDireksi, acce
                 }
             />
 
+            {!acceptanceAllowed && (
+                <Alert className="mb-4" role="status">
+                    <Info />
+                    <AlertDescription>{t('treatments.help.acceptance_not_allowed')}</AlertDescription>
+                </Alert>
+            )}
+
             <form onSubmit={submit} noValidate>
                 <Card className="gap-0 py-0">
                     <FormSection title={t('treatments.fields.action_plan')} description={t('treatments.form_subtitle')}>
                         <div className="grid gap-4 md:grid-cols-2">
                             <Field id="treatment-response" label={t('treatments.fields.response')} required error={form.errors.response}>
                                 {(aria) => (
-                                    <SelectField {...aria} value={form.data.response} onChange={(value) => form.setData('response', value)} options={options.responses} placeholder={t('master-data.choose')} />
+                                    <SelectField {...aria} value={form.data.response} onChange={(value) => form.setData('response', value)} options={acceptanceAllowed ? options.responses : options.responses.filter((option) => option.value !== acceptValue)} placeholder={t('master-data.choose')} />
                                 )}
                             </Field>
 
                             {isAcceptance ? (
-                                <Alert className="md:col-span-2" role="status">
-                                    {needsDireksi ? <TriangleAlert /> : <Info />}
-                                    <AlertDescription>{needsDireksi ? t('treatments.help.acceptance_direksi') : t('treatments.help.acceptance_owner')}</AlertDescription>
-                                </Alert>
+                                <>
+                                    <Alert className="md:col-span-2" role="status">
+                                        {needsDireksi ? <TriangleAlert /> : <Info />}
+                                        <AlertDescription>{needsDireksi ? t('treatments.help.acceptance_direksi') : t('treatments.help.acceptance_owner')}</AlertDescription>
+                                    </Alert>
+                                    <Field id="treatment-valid-until" label={t('treatments.fields.valid_until')} required help={t('treatments.help.valid_until')} error={form.errors.valid_until}>
+                                        {(aria) => <Input {...aria} type="date" max={acceptanceMaxDate} value={form.data.valid_until} onChange={(event) => form.setData('valid_until', event.target.value)} />}
+                                    </Field>
+                                </>
                             ) : (
                                 <Field
                                     id="treatment-pic"
@@ -107,6 +125,13 @@ export default function TreatmentForm({ isEdit, risk, values, needsDireksi, acce
                             >
                                 {(aria) => <Textarea {...aria} rows={4} value={form.data.action_plan} onChange={(event) => form.setData('action_plan', event.target.value)} />}
                             </Field>
+
+                            {isAcceptance &&
+                                (['options_considered', 'ongoing_controls', 'monitored_kris'] as const).map((key) => (
+                                    <Field key={key} id={`treatment-${key}`} label={t(`treatments.fields.${key}`)} help={t(`treatments.help.${key}`)} error={form.errors[key]} className={key === 'options_considered' ? 'md:col-span-2' : undefined}>
+                                        {(aria) => <Textarea {...aria} rows={3} value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} />}
+                                    </Field>
+                                ))}
 
                             {!isAcceptance && (
                                 <>

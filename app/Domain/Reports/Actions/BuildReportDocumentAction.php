@@ -16,6 +16,8 @@ class BuildReportDocumentAction
         return match ($type) {
             ReportType::RiskRegister => app(BuildRiskRegisterReportAction::class)->execute($user, $filters),
             ReportType::RiskProfile => app(BuildRiskProfileReportAction::class)->execute($user, $filters),
+            ReportType::RiskMap => app(BuildRiskMapReportAction::class)->execute($user, $filters),
+            ReportType::RiskMonitoring => app(BuildRiskMonitoringReportAction::class)->execute($user, $filters),
             ReportType::TreatmentStatus => app(BuildTreatmentStatusReportAction::class)->execute($user, $filters),
             ReportType::Kri => app(BuildKriReportAction::class)->execute($user, $filters),
             ReportType::LossEvents => app(BuildLossEventReportAction::class)->execute($user, $filters),

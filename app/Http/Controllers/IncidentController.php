@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -101,6 +102,10 @@ class IncidentController extends Controller
             'title' => '',
             'description' => '',
             'cause' => '',
+            'location' => '',
+            'immediate_action' => '',
+            'disruption_hours' => '',
+            'affected_customers' => '',
             'org_unit_id' => '',
             'incident_type_id' => '',
             'risk_category_id' => '',
@@ -150,6 +155,10 @@ class IncidentController extends Controller
                 'discoveredAt' => Present::date($incident->discovered_at),
                 'description' => $incident->description,
                 'cause' => $incident->cause,
+                'location' => $incident->location,
+                'immediateAction' => $incident->immediate_action,
+                'disruptionHours' => $incident->disruption_hours !== null ? Number::format((float) $incident->disruption_hours, maxPrecision: 2, locale: 'id') : null,
+                'affectedCustomers' => $incident->affected_customers !== null ? Number::format($incident->affected_customers, locale: 'id') : null,
                 'risk' => $incident->risk === null ? null : [
                     'code' => $incident->risk->code,
                     'title' => $incident->risk->title,
@@ -222,6 +231,10 @@ class IncidentController extends Controller
             'title' => $incident->title,
             'description' => $incident->description,
             'cause' => $incident->cause,
+            'location' => (string) $incident->location,
+            'immediate_action' => (string) $incident->immediate_action,
+            'disruption_hours' => $incident->disruption_hours !== null ? str_replace('.', ',', (string) (float) $incident->disruption_hours) : '',
+            'affected_customers' => (string) $incident->affected_customers,
             'org_unit_id' => (string) $incident->org_unit_id,
             'incident_type_id' => (string) $incident->incident_type_id,
             'risk_category_id' => (string) $incident->risk_category_id,

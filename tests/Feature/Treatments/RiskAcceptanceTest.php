@@ -13,6 +13,7 @@ use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskPeriod;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Treatments\Actions\CreateTreatmentAction;
+use App\Domain\Treatments\Actions\GiveAcceptanceOpinionAction;
 use App\Domain\Treatments\Data\TreatmentData;
 use App\Domain\Treatments\Enums\TreatmentResponse;
 use App\Domain\Treatments\Enums\TreatmentStatus;
@@ -43,6 +44,7 @@ beforeEach(function () {
     $this->owner = userWithRole(Role::RiskOwner, ['name' => 'Budi Owner']);
     $this->owner->orgUnits()->attach($this->unit);
     $this->direksi = userWithRole(Role::Direksi, ['name' => 'Dirut']);
+    $this->chair = userWithRole(Role::KetuaTimMr, ['name' => 'Ketua Tim']);
     $this->pic = User::factory()->create();
     $this->pic->orgUnits()->attach($this->unit);
 
@@ -79,6 +81,7 @@ function acceptance(object $test): RiskTreatment
         dueDate: null,
         budget: null,
         expectedOutput: null,
+        validUntil: RiskTreatment::today()->addMonths(6),
     ), $test->officer);
 }
 
@@ -105,6 +108,12 @@ function approveDoc(RiskTreatment|RiskAssessment $document, User $actor): void
     app(ApproveAction::class)->execute($document, $actor);
 }
 
+// FR-RT-08: Direksi baru dapat memutuskan setelah Ketua Tim MR memberi pendapat.
+function giveOpinion(object $test, RiskTreatment $treatment): void
+{
+    app(GiveAcceptanceOpinionAction::class)->execute($treatment, $test->chair, 'Dapat dipertimbangkan.');
+}
+
 it('creates a risk acceptance with a justification only (FR-RT-01, FR-RT-07)', function () {
     acceptanceAssessment($this);
 
@@ -120,6 +129,7 @@ it('creates a risk acceptance with a justification only (FR-RT-01, FR-RT-07)', f
     $this->actingAs($this->officer)->post(route('risks.treatments.store', $this->risk), [
         'response' => 'accept',
         'action_plan' => 'Biaya mitigasi lebih besar dari dampaknya.',
+        'valid_until' => RiskTreatment::today()->addMonths(6)->toDateString(),
     ])->assertSessionHasNoErrors()->assertRedirect();
 
     $treatment = RiskTreatment::sole();
@@ -142,6 +152,7 @@ it('sends an acceptance above appetite to the Risk Owner and then Direksi (FR-RT
         ->and(fn () => approveDoc($treatment, $this->direksi))->toThrow(NotApproverException::class);
 
     approveDoc($treatment, $this->owner);
+    giveOpinion($this, $treatment);
     $treatment->refresh();
     $ownerApproval = $treatment->approvals()->get()->last();
 
@@ -203,6 +214,7 @@ it('returns a Direksi decision to the maker and starts again from the Risk Owner
     $treatment = acceptance($this);
     submitDoc($this, $treatment);
     approveDoc($treatment, $this->owner);
+    giveOpinion($this, $treatment);
 
     app(ReturnToMakerAction::class)->execute($treatment->fresh(), $this->direksi, 'Lengkapi analisis biaya.');
     $treatment->refresh();
@@ -216,6 +228,7 @@ it('returns a Direksi decision to the maker and starts again from the Risk Owner
         ->and($this->direksi->can('approve', $treatment->fresh()))->toBeFalse();
 
     approveDoc($treatment->fresh(), $this->owner);
+    giveOpinion($this, $treatment);
     app(RejectAction::class)->execute($treatment->fresh(), $this->direksi, 'Risiko harus dimitigasi.');
 
     expect($treatment->fresh()->status)->toBe(TreatmentStatus::Rejected);
@@ -230,6 +243,7 @@ it('shows each step in the right inbox', function () {
         ->and(inboxTitles($this, $this->owner))->toHaveCount(1);
 
     approveDoc($treatment, $this->owner);
+    giveOpinion($this, $treatment);
 
     expect(inboxTitles($this, $this->owner))->toBe([])
         ->and(inboxTitles($this, $this->direksi)[0])->toStartWith('DST-2027-001 · Biaya mitigasi');
@@ -251,6 +265,7 @@ it('runs the two-step approval from the treatment page', function () {
     $this->actingAs($this->direksi)->get(route('treatments.show', $treatment))
         ->assertInertia(fn (Assert $page) => $page->where('workflow.approverName', Role::Direksi->label()));
 
+    giveOpinion($this, $treatment);
     $this->actingAs($this->direksi)->post($approve)->assertSessionHas('status', __('workflow.flash.approve'));
 
     expect($treatment->fresh()->isApprovedByDireksi())->toBeTrue();
@@ -295,6 +310,7 @@ it('counts only an acceptance approved by Direksi (BR-03)', function () {
     $byDireksi = acceptance($this);
     submitDoc($this, $byDireksi);
     approveDoc($byDireksi, $this->owner);
+    giveOpinion($this, $byDireksi);
     approveDoc($byDireksi->fresh(), $this->direksi);
 
     submitDoc($this, $assessment->fresh());

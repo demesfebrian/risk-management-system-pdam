@@ -34,6 +34,7 @@ class BuildLossEventReportAction
             ->when($filters->to !== null, fn (Builder $query) => $query->where('occurred_at', '<=', $filters->to?->toDateString()))
             ->when($unitIds !== null, fn (Builder $query) => $query->whereIn('org_unit_id', $unitIds))
             ->when($categoryIds !== null, fn (Builder $query) => $query->whereIn('risk_category_id', $categoryIds))
+            ->when($filters->processAreaId !== null, fn (Builder $query) => $query->whereHas('risk', fn (Builder $risk) => $risk->where('process_area_id', $filters->processAreaId)))
             ->with(['orgUnit', 'type', 'category'])
             ->orderBy('occurred_at')
             ->orderBy('id')
@@ -53,6 +54,10 @@ class BuildLossEventReportAction
                 $incident->type->name,
                 $incident->category->name,
                 $incident->status->label(),
+                $incident->location,
+                $incident->immediate_action,
+                $incident->disruption_hours,
+                $incident->affected_customers,
                 $incident->potential_loss,
                 $incident->actual_loss,
                 $incident->recovery_amount,
@@ -100,13 +105,17 @@ class BuildLossEventReportAction
                     new ReportColumn(__('incidents.fields.type'), width: 18),
                     new ReportColumn(__('incidents.fields.category'), width: 18),
                     new ReportColumn(__('reports.columns.status'), width: 12),
+                    new ReportColumn(__('incidents.fields.location'), width: 24),
+                    new ReportColumn(__('incidents.fields.immediate_action'), width: 34),
+                    new ReportColumn(__('incidents.fields.disruption_hours'), ColumnType::Decimal, 14),
+                    new ReportColumn(__('incidents.fields.affected_customers'), ColumnType::Integer, 14),
                     new ReportColumn(__('incidents.fields.potential_loss'), ColumnType::Money, 18),
                     new ReportColumn(__('incidents.fields.actual_loss'), ColumnType::Money, 18),
                     new ReportColumn(__('incidents.fields.recovery_amount'), ColumnType::Money, 18),
                     new ReportColumn(__('incidents.fields.net_loss'), ColumnType::Money, 18),
                 ],
                 rows: $rows,
-                footer: $rows !== [] ? [null, __('reports.columns.total'), null, null, null, null, null, null, ...array_map(fn (int $cents): string => IncidentData::fromCents($cents), array_values($totals))] : null,
+                footer: $rows !== [] ? [null, __('reports.columns.total'), null, null, null, null, null, null, null, null, null, null, ...array_map(fn (int $cents): string => IncidentData::fromCents($cents), array_values($totals))] : null,
             ),
         ];
 

@@ -3,17 +3,22 @@
 declare(strict_types=1);
 
 use App\Domain\Assessments\Enums\AssessmentStatus;
+use App\Domain\Assessments\Enums\ControlDesign;
+use App\Domain\Assessments\Enums\ControlEffectiveness;
 use App\Domain\Assessments\Enums\ScoreType;
 use App\Domain\Assessments\Models\RiskAssessment;
 use App\Domain\Audit\Enums\AuditEvent;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\MasterData\Actions\CreateBpkpRiskMatrixAction;
 use App\Domain\MasterData\Actions\CreateRiskMatrixAction;
 use App\Domain\MasterData\Enums\OrgUnitLevel;
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskPeriod;
 use App\Domain\Risks\Actions\BuildRiskImportTemplateAction;
 use App\Domain\Risks\Actions\RunRiskImportAction;
+use App\Domain\Risks\Enums\RiskImportColumn;
 use App\Domain\Risks\Enums\RiskImportStatus;
 use App\Domain\Risks\Enums\RiskStatus;
 use App\Domain\Risks\Jobs\ProcessRiskImport;
@@ -33,12 +38,16 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2027-03-01 09:00', 'UTC'));
+    // Template menata gaya tiap baris yang diizinkan; batas kecil menjaga memori dan waktu tes.
+    config(['rms.risk_import.max_rows' => 20]);
 
     $this->unit = OrgUnit::factory()->create(['code' => 'DST', 'name' => 'Bagian Distribusi']);
     $this->subUnit = OrgUnit::factory()->create(['code' => 'DST-1', 'name' => 'Sub Bagian Jaringan', 'parent_id' => $this->unit->id, 'level' => OrgUnitLevel::SubBagian]);
     $this->otherUnit = OrgUnit::factory()->create(['code' => 'KEU', 'name' => 'Bagian Keuangan']);
     $this->category = RiskCategory::factory()->create(['code' => 'DS', 'name' => 'Distribusi']);
     $this->subCategory = RiskCategory::factory()->create(['code' => 'DS.01', 'name' => 'Kebocoran', 'parent_id' => $this->category->id]);
+
+    $this->area = ProcessArea::factory()->create(['name' => 'Distribusi']);
 
     $this->officer = userWithRole(Role::RiskOfficer);
     $this->officer->orgUnits()->attach($this->unit);
@@ -57,10 +66,12 @@ function importRow(array $overrides = []): array
     return array_values(array_merge([
         'unit' => 'DST',
         'category' => 'DS.01',
+        'area' => 'Distribusi',
         'title' => 'Kebocoran pipa transmisi',
         'description' => '',
         'objective' => 'NRW turun 2%',
         'causes' => "Pipa berumur\nTekanan berlebih",
+        'cause_types' => 'C',
         'impacts' => 'Kehilangan air',
         'owner' => 'kepala.dst',
         'date' => '10/02/2027',
@@ -118,11 +129,11 @@ it('is available only to risk officers with a unit (FR-RR-05)', function (Role $
 it('builds a template limited to the units and owners the officer may use', function () {
     $spreadsheet = app(BuildRiskImportTemplateAction::class)->execute($this->officer);
 
-    expect($spreadsheet->getSheetNames())->toBe(['Register Risiko', 'Petunjuk', 'Unit', 'Kategori', 'Risk Owner']);
+    expect($spreadsheet->getSheetNames())->toBe(['Register Risiko', 'Petunjuk', 'Unit', 'Kategori', 'Area Proses', 'Risk Owner']);
 
     $data = $spreadsheet->getSheetByNameOrThrow('Register Risiko');
     expect($data->getCell('A1')->getValue())->toBe('Kode Unit')
-        ->and($data->getCell('I1')->getValue())->toBe('Tanggal Identifikasi')
+        ->and($data->getCell('K1')->getValue())->toBe('Tanggal Identifikasi')
         ->and($data->getDataValidation('A2')->getFormula1())->toBe("'Unit'!\$A\$2:\$A\$3");
 
     $units = $spreadsheet->getSheetByNameOrThrow('Unit')->rangeToArray('A2:A10', null, false, false);
@@ -130,6 +141,7 @@ it('builds a template limited to the units and owners the officer may use', func
 
     $owners = $spreadsheet->getSheetByNameOrThrow('Risk Owner')->rangeToArray('A2:B10', null, false, false);
     expect(array_values(array_filter($owners, fn ($row) => $row[0] !== null)))->toBe([['DST', 'kepala.dst'], ['DST-1', 'kepala.dst']]);
+    $spreadsheet->disconnectWorksheets();
 
     $this->actingAs($this->officer)->get(route('risks.import.template'))
         ->assertDownload('template-impor-risiko.xlsx');
@@ -197,6 +209,11 @@ it('saves nothing and reports each invalid row when any row is wrong', function 
     'missing title' => [['title' => ''], 'Judul Risiko'],
     'missing impacts' => [['impacts' => ''], 'Dampak'],
     'too many causes' => [['causes' => implode("\n", range(1, 21))], 'Penyebab'],
+    'missing process area' => [['area' => ''], 'Area Proses'],
+    'unknown process area' => [['area' => 'Antah berantah'], 'Area Proses'],
+    'missing cause type' => [['cause_types' => ''], 'Sifat Penyebab (C/UC)'],
+    'invalid cause type' => [['cause_types' => 'X'], 'Sifat Penyebab (C/UC)'],
+    'cause types not matching the causes' => [['cause_types' => "C\nUC\nC"], 'Sifat Penyebab (C/UC)'],
     'title too long' => [['title' => str_repeat('a', 256)], 'Judul Risiko'],
 ]);
 
@@ -209,10 +226,23 @@ it('rejects files that do not follow the template', function (Closure $makeFile,
 })->with([
     'changed header' => [function (object $test) {
         $spreadsheet = app(BuildRiskImportTemplateAction::class)->execute($test->officer);
-        $spreadsheet->getSheetByNameOrThrow('Register Risiko')->setCellValue('C1', 'Nama Risiko');
+        $spreadsheet->getSheetByNameOrThrow('Register Risiko')->setCellValue('D1', 'Nama Risiko');
 
         return importFile($test, [importRow()], $spreadsheet);
     }, ['wrong_template']],
+    'template before the book revision' => [function () {
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getActiveSheet()->setTitle('Register Risiko')->fromArray([
+            array_map(fn (RiskImportColumn $column) => $column->label(), RiskImportColumn::legacyLayout()),
+            ['DST', 'DS.01', 'Kebocoran pipa', '', '', 'Pipa berumur', 'Kehilangan air', 'kepala.dst', '10/02/2027'],
+        ]);
+        $path = tempnam(sys_get_temp_dir(), 'rms').'.xlsx';
+        (new Xlsx($spreadsheet))->save($path);
+        $content = (string) file_get_contents($path);
+        @unlink($path);
+
+        return UploadedFile::fake()->createWithContent('lama.xlsx', $content);
+    }, ['old_template']],
     'no data rows' => [fn (object $test) => importFile($test, []), ['empty']],
     'not an Excel file' => [fn () => UploadedFile::fake()->createWithContent('data.xlsx', "%PDF-1.4\n"), ['file_type', 'unreadable']],
 ]);
@@ -273,10 +303,11 @@ it('shows an import only to the officer who uploaded it', function () {
 });
 
 
-// Kolom opsional di belakang tanggal: kode SOP, rujukan, K/D inheren, K/D residual, pengendalian.
+// Kolom di belakang tanggal: kesehatan masyarakat, kode SOP, rujukan, K/D inheren, K/D residual, pengendalian, desain, efektivitas.
 function sopRow(array $overrides = []): array
 {
     return [...importRow(), ...array_values(array_merge([
+        'public_health' => '',
         'sop_code' => 'SOP-AMP-02',
         'sop_reference' => 'R-02.1',
         'inherent_l' => '3',
@@ -284,6 +315,8 @@ function sopRow(array $overrides = []): array
         'residual_l' => '',
         'residual_i' => '',
         'controls' => "Survei wajib sebelum kredit\nPlafon bertahap",
+        'designs' => 'A',
+        'effectiveness' => '',
     ], $overrides))];
 }
 
@@ -329,7 +362,7 @@ describe('SOP link and initial assessment', function () {
     });
 
     it('imports the SOP link without any assessment when no scores are given', function () {
-        runImport($this, importFile($this, [sopRow(['inherent_l' => '', 'inherent_i' => '', 'controls' => ''])]))->assertSessionHasNoErrors();
+        runImport($this, importFile($this, [sopRow(['inherent_l' => '', 'inherent_i' => '', 'controls' => '', 'designs' => ''])]))->assertSessionHasNoErrors();
 
         expect(Risk::sole()->sop_code)->toBe('SOP-AMP-02')->and(RiskAssessment::count())->toBe(0);
     });
@@ -348,10 +381,35 @@ describe('SOP link and initial assessment', function () {
         'residual without inherent' => [['inherent_l' => '', 'inherent_i' => '', 'residual_l' => '2', 'residual_i' => '2'], 0, 'Kemungkinan Inheren (K)'],
         'residual higher than inherent' => [['residual_l' => '4', 'residual_i' => '4'], 0, 'Kemungkinan Residual (K)'],
         'controls without scores' => [['inherent_l' => '', 'inherent_i' => ''], 0, 'Kemungkinan Inheren (K)'],
+        'controls without design' => [['designs' => ''], 0, 'Desain Pengendalian (A/T)'],
+        'design T marked effective' => [['designs' => "A\nT", 'effectiveness' => 'E'], 0, 'Efektivitas Pengendalian (E/KE/TE)'],
+        'design T marked partially effective' => [['designs' => 'T', 'effectiveness' => 'KE'], 0, 'Efektivitas Pengendalian (E/KE/TE)'],
+        'invalid public health answer' => [['public_health' => 'mungkin'], 0, 'Menyangkut Kesehatan Masyarakat'],
         'no period chosen' => [[], -1, 'Kemungkinan Inheren (K)'],
         'control line too long' => [['controls' => str_repeat('a', 256)], 0, 'Pengendalian'],
         'SOP code too long' => [['sop_code' => str_repeat('A', 51)], 0, 'Kode SOP'],
     ]);
+
+    it('stores process area, cause types, public health and control design from the file', function () {
+        runImportInPeriod($this, importFile($this, [sopRow(['public_health' => 'Ya', 'designs' => "A\nT", 'effectiveness' => "E\nTE"])]), $this->period->id)->assertSessionHasNoErrors();
+
+        $risk = Risk::sole();
+        expect($risk->process_area_id)->toBe($this->area->id)
+            ->and($risk->public_health)->toBeTrue()
+            ->and($risk->causes->pluck('controllability')->all())->toBe(['C', 'C'])
+            ->and(RiskAssessment::sole()->controls->map(fn ($control) => [$control->design, $control->effectiveness])->all())
+            ->toBe([[ControlDesign::Exists, ControlEffectiveness::Effective], [ControlDesign::Missing, ControlEffectiveness::Ineffective]]);
+    });
+
+    it('compares residual and inherent by matrix score, not by multiplication', function () {
+        app(CreateBpkpRiskMatrixAction::class)->execute(activate: true);
+
+        // K1 x D5 bernilai 20 pada matriks buku, jadi lebih tinggi dari K4 x D3 (16) walau hasil kalinya 5 dan 12.
+        runImportInPeriod($this, importFile($this, [sopRow(['inherent_l' => '4', 'inherent_i' => '3', 'residual_l' => '1', 'residual_i' => '5'])]), $this->period->id);
+
+        expect(Risk::count())->toBe(0)
+            ->and(session('import_report')['errors'][0]['message'])->toBe(__('risks.import.errors.residual_above_inherent'));
+    });
 
     it('rejects a closed period', function () {
         $closed = RiskPeriod::factory()->closed()->create();

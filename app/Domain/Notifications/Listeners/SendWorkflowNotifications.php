@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Notifications\Listeners;
 
+use App\Domain\Notifications\Notifications\OpinionRequestedNotification;
 use App\Domain\Notifications\Notifications\WorkflowNotification;
 use App\Domain\Notifications\Support\Recipients;
+use App\Domain\Treatments\Models\RiskTreatment;
+use App\Domain\Treatments\Support\OpinionGivers;
 use App\Domain\Users\Models\User;
 use App\Domain\Workflow\Contracts\HasApprovalSteps;
 use App\Domain\Workflow\Enums\WorkflowState;
@@ -20,6 +23,14 @@ class SendWorkflowNotifications
     public function handle(WorkflowTransitioned $event): void
     {
         $document = $event->document;
+
+        // FR-RT-08: sebelum Direksi, giliran pemberi pendapat; bila belum ada yang berhak, Risk Admin diminta menunjuknya.
+        if ($document instanceof RiskTreatment && $document->awaitsOpinion()) {
+            $givers = OpinionGivers::for($document);
+            Notification::send($givers->isNotEmpty() ? $givers : Recipients::riskAdmins(), new OpinionRequestedNotification($document, $givers->isNotEmpty()));
+
+            return;
+        }
 
         if ($document->workflowState() === WorkflowState::Submitted) {
             $outcome = WorkflowNotification::AWAITING;

@@ -17,6 +17,7 @@ use App\Domain\Notifications\Actions\SendTreatmentRemindersAction;
 use App\Domain\Notifications\Notifications\KriBreachNotification;
 use App\Domain\Notifications\Notifications\WorkflowNotification;
 use App\Domain\Risks\Models\Risk;
+use App\Domain\Treatments\Actions\GiveAcceptanceOpinionAction;
 use App\Domain\Treatments\Enums\TreatmentResponse;
 use App\Domain\Treatments\Enums\TreatmentStatus;
 use App\Domain\Treatments\Models\RiskTreatment;
@@ -147,6 +148,7 @@ it('sends in-app only to users without an email and nothing to inactive users', 
 
 it('forwards an acceptance above appetite to Direksi after the risk owner approves (FR-RT-07)', function () {
     $direksi = userWithRole(Role::Direksi);
+    $chair = userWithRole(Role::KetuaTimMr);
     $treatment = RiskTreatment::factory()->create([
         'risk_id' => $this->risk->id,
         'response' => TreatmentResponse::Accept,
@@ -159,6 +161,11 @@ it('forwards an acceptance above appetite to Direksi after the risk owner approv
     $treatment->forceFill(['approval_steps' => 2])->save();
 
     app(ApproveAction::class)->execute($treatment, $this->owner);
+
+    // FR-RT-08: pendapat Ketua Tim MR mendahului giliran Direksi.
+    expect(notificationTitles($direksi))->toBe([])
+        ->and(notificationTitles($chair))->toBe([__('notifications.acceptance_opinion.title', ['risk' => $this->risk->code])]);
+    app(GiveAcceptanceOpinionAction::class)->execute($treatment->refresh(), $chair, 'Dapat dipertimbangkan.');
 
     expect(notificationTitles($direksi))->toBe(['Rencana mitigasi menunggu persetujuan Anda'])
         ->and(notificationTitles($this->officer))->toBe([]);

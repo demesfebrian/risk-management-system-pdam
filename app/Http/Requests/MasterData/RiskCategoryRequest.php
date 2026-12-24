@@ -54,9 +54,8 @@ class RiskCategoryRequest extends FormRequest
                 Rule::prohibitedIf(fn (): bool => $category !== null && RiskCategory::where('parent_id', $category->id)->exists()),
             ],
             'appetite' => $isTopLevel ? ['nullable', 'integer', 'min:1', 'max:'.$maxScore] : ['nullable'],
-            'tolerance' => $isTopLevel
-                ? ['nullable', 'integer', 'min:1', 'max:'.$maxScore, Rule::when($this->filled('appetite'), ['gte:appetite'])]
-                : ['nullable'],
+            'tolerance_description' => $isTopLevel ? ['nullable', 'string', 'max:1000'] : ['nullable'],
+            'allows_acceptance' => ['boolean'],
             'is_active' => ['boolean'],
         ];
     }
@@ -70,7 +69,6 @@ class RiskCategoryRequest extends FormRequest
             'parent_id.exists' => __('master-data.categories.parent_not_top_level'),
             'parent_id.not_in' => __('master-data.categories.parent_not_top_level'),
             'parent_id.prohibited' => __('master-data.categories.has_children'),
-            'tolerance.gte' => __('master-data.categories.tolerance_below_appetite'),
         ];
     }
 
@@ -85,7 +83,7 @@ class RiskCategoryRequest extends FormRequest
             'description' => __('master-data.categories.fields.description'),
             'parent_id' => __('master-data.categories.fields.parent'),
             'appetite' => __('master-data.categories.fields.appetite'),
-            'tolerance' => __('master-data.categories.fields.tolerance'),
+            'tolerance_description' => __('master-data.categories.fields.tolerance'),
         ];
     }
 
@@ -93,6 +91,7 @@ class RiskCategoryRequest extends FormRequest
     {
         $isTopLevel = ! $this->filled('parent_id');
         $description = trim($this->string('description')->toString());
+        $tolerance = trim($this->string('tolerance_description')->toString());
 
         return new RiskCategoryData(
             code: $this->string('code')->toString(),
@@ -100,8 +99,9 @@ class RiskCategoryRequest extends FormRequest
             description: $description !== '' ? $description : null,
             parentId: $isTopLevel ? null : $this->integer('parent_id'),
             appetite: $isTopLevel && $this->filled('appetite') ? $this->integer('appetite') : null,
-            tolerance: $isTopLevel && $this->filled('tolerance') ? $this->integer('tolerance') : null,
+            toleranceDescription: $isTopLevel && $tolerance !== '' ? $tolerance : null,
             isActive: $this->boolean('is_active'),
+            allowsAcceptance: ! $this->has('allows_acceptance') || $this->boolean('allows_acceptance'),
         );
     }
 

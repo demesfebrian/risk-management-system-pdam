@@ -241,6 +241,6 @@ it('limits category appetite to the active matrix max score', function () {
     defaultMatrix();
 
     $this->actingAs(userWithRole(Role::RiskAdmin))
-        ->post(route('master-data.categories.store'), ['code' => 'OPS', 'name' => 'Operasional', 'appetite' => '26', 'tolerance' => '30', 'is_active' => true])
-        ->assertSessionHasErrors(['appetite', 'tolerance']);
+        ->post(route('master-data.categories.store'), ['code' => 'OPS', 'name' => 'Operasional', 'appetite' => '26', 'is_active' => true])
+        ->assertSessionHasErrors(['appetite']);
 });

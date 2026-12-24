@@ -39,7 +39,7 @@ class RiskAssessmentScore extends Model
 
     public function auditLabel(): ?string
     {
-        return $this->type->label().' '.$this->likelihood.'×'.$this->impact;
+        return $this->type->label().' '.__('master-data.matrix.axis.likelihood').' '.$this->likelihood.', '.__('master-data.matrix.axis.impact').' '.$this->impact;
     }
 
     /**

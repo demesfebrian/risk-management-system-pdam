@@ -91,7 +91,7 @@ it('exports the register with one row per risk and readable columns (FR-RR-07)',
         ->and($sheet->getCell('L2')->getValue())->toBe('Kepala Distribusi')
         ->and($sheet->getCell('M2')->getValue())->toBe('Draft')
         ->and($sheet->getCell('N2')->getValue())->toBe('Petugas Distribusi')
-        ->and($sheet->getAutoFilter()->getRange())->toBe('A1:P2');
+        ->and($sheet->getAutoFilter()->getRange())->toBe('A1:W2');
 });
 
 it('only exports risks the user may see (FR-UM-06)', function () {

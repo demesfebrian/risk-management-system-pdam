@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_active
  * @property-read Collection<int, RiskMatrixScale> $scales
  * @property-read Collection<int, RiskLevel> $levels
+ * @property-read Collection<int, RiskMatrixCell> $cells
  */
 #[Fillable(['name', 'likelihood_size', 'impact_size'])]
 #[UsePolicy(RiskMatrixPolicy::class)]
@@ -42,7 +43,29 @@ class RiskMatrix extends Model
 
     public static function active(): ?self
     {
-        return self::query()->where('is_active', true)->with(['scales', 'levels'])->first();
+        return self::query()->where('is_active', true)->with(['scales', 'levels', 'cells'])->first();
+    }
+
+    /**
+     * @return HasMany<RiskMatrixCell, $this>
+     */
+    public function cells(): HasMany
+    {
+        return $this->hasMany(RiskMatrixCell::class)->orderBy('likelihood')->orderBy('impact');
+    }
+
+    /**
+     * @return HasMany<RiskMatrixCategoryCriterion, $this>
+     */
+    public function categoryCriteria(): HasMany
+    {
+        return $this->hasMany(RiskMatrixCategoryCriterion::class)->orderBy('category_code')->orderBy('impact');
+    }
+
+    // Satu-satunya jalur pembacaan besaran: nilai sel matriks, bukan perkalian.
+    public function scoreFor(int $likelihood, int $impact): ?int
+    {
+        return $this->cells->first(fn (RiskMatrixCell $cell): bool => $cell->likelihood === $likelihood && $cell->impact === $impact)?->score;
     }
 
     /**
@@ -71,7 +94,7 @@ class RiskMatrix extends Model
 
     public function maxScore(): int
     {
-        return $this->likelihood_size * $this->impact_size;
+        return (int) ($this->cells->max('score') ?? 0);
     }
 
     /**

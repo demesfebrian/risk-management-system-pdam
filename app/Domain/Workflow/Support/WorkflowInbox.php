@@ -6,6 +6,8 @@ namespace App\Domain\Workflow\Support;
 
 use App\Domain\Assessments\Enums\AssessmentStatus;
 use App\Domain\Assessments\Models\RiskAssessment;
+use App\Domain\Contexts\Enums\RiskContextStatus;
+use App\Domain\Contexts\Models\RiskContext;
 use App\Domain\Incidents\Enums\IncidentStatus;
 use App\Domain\Incidents\Models\Incident;
 use App\Domain\Kri\Enums\RiskKriStatus;
@@ -17,6 +19,7 @@ use App\Domain\Treatments\Enums\TreatmentStatus;
 use App\Domain\Treatments\Models\RiskTreatment;
 use App\Domain\Treatments\Models\TreatmentExtension;
 use App\Domain\Treatments\Models\TreatmentProgressUpdate;
+use App\Domain\Treatments\Support\OpinionGivers;
 use App\Domain\Users\Enums\Permission;
 use App\Domain\Users\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,11 +50,36 @@ final class WorkflowInbox
     }
 
     /**
+     * FR-RT-08: penerimaan risiko yang menunggu pendapat pengguna sebelum diputuskan Direksi.
+     *
+     * @return Collection<int, array{type: string, key: string, title: string, unit: string, url: string, since: Carbon}>
+     */
+    public static function opinions(User $user): Collection
+    {
+        if (! OpinionGivers::mayBeAsked($user)) {
+            return collect();
+        }
+
+        $inbox = new self();
+
+        return $inbox->sorted(RiskTreatment::query()
+            ->where('status', TreatmentStatus::Submitted)
+            ->where('approval_step', RiskTreatment::DIREKSI_STEP)
+            ->whereNull('opinion_id')
+            ->with('risk.orgUnit')
+            ->get()
+            ->filter(fn (RiskTreatment $t): bool => $t->awaitsOpinion() && OpinionGivers::allows($user, $t))
+            ->map(fn (RiskTreatment $t) => $inbox->treatmentRow($t))
+            ->values()->all());
+    }
+
+    /**
      * @return Collection<int, array{type: string, key: string, title: string, unit: string, url: string, since: Carbon}>
      */
     private function awaitingFor(User $user): Collection
     {
         return $this->sorted([
+            ...RiskContext::query()->awaitingApprovalBy($user)->with(['orgUnit', 'period'])->get()->map(fn (RiskContext $c) => $this->contextRow($c)),
             ...Risk::query()->awaitingApprovalBy($user)->with('orgUnit')->get()->map(fn (Risk $risk) => $this->riskRow($risk)),
             ...RiskAssessment::query()->awaitingApprovalBy($user)->with(['risk.orgUnit', 'period'])->get()->map(fn (RiskAssessment $a) => $this->assessmentRow($a)),
             ...RiskTreatment::query()->awaitingApprovalBy($user)->with('risk.orgUnit')->get()->map(fn (RiskTreatment $t) => $this->treatmentRow($t)),
@@ -82,6 +110,8 @@ final class WorkflowInbox
 
         return $this->sorted([
             ...$incidents,
+            ...RiskContext::query()->where('status', RiskContextStatus::Returned)->whereIn('org_unit_id', $units)->with(['orgUnit', 'period'])->get()
+                ->map(fn (RiskContext $c) => $this->contextRow($c)),
             ...Risk::query()->where('status', RiskStatus::Returned)->whereIn('org_unit_id', $units)->with('orgUnit')->get()
                 ->map(fn (Risk $risk) => $this->riskRow($risk)),
             ...RiskAssessment::query()->where('status', AssessmentStatus::Returned)->whereHas('risk', $inUnits)->with(['risk.orgUnit', 'period'])->get()
@@ -95,6 +125,14 @@ final class WorkflowInbox
             ...RiskKri::query()->where('status', RiskKriStatus::Returned)->whereHas('risk', $inUnits)->with(['risk.orgUnit', 'kri'])->get()
                 ->map(fn (RiskKri $k) => $this->riskKriRow($k)),
         ]);
+    }
+
+    /**
+     * @return array{type: string, key: string, title: string, unit: string, url: string, since: Carbon}
+     */
+    private function contextRow(RiskContext $context): array
+    {
+        return $this->row('risk_context', $context->id, $context->workflowTitle(), $context->orgUnit, route('contexts.show', $context), $context->updated_at);
     }
 
     /**

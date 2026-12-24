@@ -48,6 +48,7 @@ class BuildRiskProfileReportAction
         if ($data->matrix !== null) {
             $sections[] = $this->heatMap(__('reports.profile.heat_map', ['type' => __('dashboard.heat_map.inherent')]), $data->matrix, $data->inherentCells);
             $sections[] = $this->heatMap(__('reports.profile.heat_map', ['type' => __('dashboard.heat_map.residual')]), $data->matrix, $data->residualCells);
+            $sections[] = $this->heatMap(__('reports.profile.heat_map', ['type' => __('dashboard.heat_map.target')]), $data->matrix, $data->targetCells);
         }
 
         $sections[] = new ReportSection(
@@ -65,6 +66,16 @@ class BuildRiskProfileReportAction
                 new ReportColumn(__('dashboard.categories.above'), ColumnType::Integer, 14),
             ],
             rows: array_map(fn (array $row): array => [$row['category']->code, $row['category']->name, $row['count'], $row['above']], $data->categories),
+        );
+
+        $sections[] = new ReportSection(
+            title: __('dashboard.process_areas.title'),
+            columns: [
+                new ReportColumn(__('risks.fields.process_area'), width: 30),
+                new ReportColumn(__('dashboard.categories.series'), ColumnType::Integer, 14),
+                new ReportColumn(__('dashboard.categories.above'), ColumnType::Integer, 14),
+            ],
+            rows: array_map(fn (array $row): array => [$row['area']->name ?? __('dashboard.process_areas.unset'), $row['count'], $row['above']], $data->processAreas),
         );
 
         $sections[] = new ReportSection(
@@ -110,7 +121,7 @@ class BuildRiskProfileReportAction
             rows: array_map(fn (string $status): array => [__('dashboard.kri.status.'.$status), $data->kriCounts[$status]], array_keys($data->kriCounts)),
         );
 
-        return new ReportDocument(ReportType::RiskProfile, ReportType::RiskProfile->label(), ReportMeta::for(ReportType::RiskProfile, $user, $filters), $sections);
+        return new ReportDocument(ReportType::RiskProfile, ReportType::RiskProfile->label(), ReportMeta::for(ReportType::RiskProfile, $user, $filters, $data->matrix !== null ? [$data->matrix->name] : []), $sections);
     }
 
     /**
@@ -135,7 +146,7 @@ class BuildRiskProfileReportAction
 
             foreach ($impacts as $impact) {
                 /** @var RiskMatrixScale $impact */
-                $level = $matrix->levelForScore($likelihood->value * $impact->value);
+                $level = $matrix->levelForScore($matrix->scoreFor($likelihood->value, $impact->value) ?? 0);
                 $count = $cells[$likelihood->value.':'.$impact->value] ?? 0;
                 $row[] = new ReportCell($count > 0 ? $count : null, $level->color ?? '#EAEAEA');
             }

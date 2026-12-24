@@ -47,14 +47,27 @@ return [
         'completed_at' => 'Completion date',
         'created_by' => 'Created by',
         'note' => 'Progress note',
+        'realization' => 'Realization',
+        'obstacles' => 'Constraints',
+        'follow_up' => 'Follow-up',
         'evidence' => 'Supporting evidence',
         'requested_due_date' => 'New due date',
         'previous_due_date' => 'Previous due date',
         'reason' => 'Extension reason',
         'acceptance_justification' => 'Risk acceptance justification',
+        'valid_until' => 'Valid until',
+        'residual' => 'Residual score and level',
+        'options_considered' => 'Treatment options considered',
+        'ongoing_controls' => 'Controls that stay in place',
+        'monitored_kris' => 'Monitored KRIs',
     ],
 
     'help' => [
+        'acceptance_not_allowed' => 'This risk cannot be accepted because of its category or because it concerns public health or water quality. The Accept response is unavailable; a treatment plan is required.',
+        'valid_until' => 'One year at most. Once past, the acceptance no longer covers the gap above risk appetite.',
+        'options_considered' => 'List the options considered (avoid, reduce, transfer) and why they were not chosen.',
+        'ongoing_controls' => 'One control per line.',
+        'monitored_kris' => 'One KRI per line.',
         'pic' => 'An active user in the risk unit, its parent units, or its sub-units.',
         'no_pic' => 'There is no active user in this unit yet. Ask the Super Admin to create the PIC account first.',
         'budget' => 'Optional. Enter the number without thousand separators.',
@@ -63,7 +76,7 @@ return [
         'verified_progress' => 'The progress shown is the latest update verified by the Risk Owner.',
         'extension' => 'The new due date must be later than the current one and takes effect once approved by the Risk Owner.',
         'acceptance_owner' => 'The residual score in the latest assessment is within the risk appetite, so the Risk Owner approval is enough.',
-        'acceptance_direksi' => 'The residual score in the latest assessment exceeds the risk appetite. The acceptance must be approved by the Risk Owner, then by the Board of Directors.',
+        'acceptance_direksi' => 'The residual score in the latest assessment exceeds the risk appetite. The acceptance must be approved by the Risk Owner, receive an opinion from the head of the Risk Management Team, and then be decided by the Board of Directors.',
     ],
 
     'filters' => [
@@ -79,6 +92,7 @@ return [
         'save_draft' => 'Save draft',
         'add_progress' => 'Create progress update',
         'request_extension' => 'Request extension',
+        'pdf' => 'Print acceptance record',
         'open' => 'Open',
     ],
 
@@ -86,7 +100,43 @@ return [
         'title' => 'Risk acceptance',
         'route' => 'Approval route',
         'route_owner' => 'Risk Owner',
-        'route_direksi' => 'Risk Owner, then the Board of Directors',
+        'route_direksi' => 'Risk Owner, opinion of the Risk Management Team, then the Board of Directors',
+        'expired' => 'Expired',
+    ],
+
+    'opinion' => [
+        'title' => 'Opinion of the Risk Management Team',
+        'short' => 'Opinion',
+        'field' => 'Opinion',
+        'help' => 'The opinion informs the decision of the Board of Directors and is not an approval. It cannot be changed once sent.',
+        'save' => 'Send opinion',
+        'waiting' => 'Waiting for the opinion of :names. The Board of Directors can decide once it has been given.',
+        'no_giver' => 'No one is entitled to give an opinion yet. The Risk Admin needs to appoint an alternate member under Master Data, Risk Management Team.',
+        'previous' => 'earlier submission',
+        'capacity' => [
+            'chair' => 'Head of the Risk Management Team',
+            'alternate' => 'Risk Management Team member (alternate)',
+        ],
+    ],
+
+    'pdf' => [
+        'title' => 'Risk Acceptance Record',
+        'draft' => 'DRAFT: not approved. Status when printed: :status.',
+        'printed_at' => 'Printed',
+        'risk' => 'Risk code and title',
+        'category' => 'Category',
+        'reason' => 'Reason for acceptance',
+        'statement' => 'Statement',
+        'statement_ok' => 'This risk is not one of the risks that are not tolerated (health, safety, and law).',
+        'statement_fail' => 'This risk cannot be accepted because of its category or because it concerns public health.',
+        'stages' => 'Approvals and opinion',
+        'decision' => 'Decision',
+        'account' => 'Account',
+        'role' => 'Role',
+        'time' => 'Time',
+        'note' => 'Note',
+        'electronic' => 'Approved electronically in the application.',
+        'empty' => 'Not filled in',
     ],
 
     'progress' => [
@@ -112,6 +162,9 @@ return [
     ],
 
     'errors' => [
+        'acceptance_not_allowed' => 'This risk cannot be accepted (category or public health). Prepare a treatment plan.',
+        'opinion_not_awaited' => 'This risk acceptance is not waiting for an opinion. Reload the page and try again.',
+        'valid_until_range' => 'An acceptance is valid for one year at most from today.',
         'pending_children' => 'Finish the progress update or extension request still in progress before opening a revision.',
         'treatment_not_active' => 'The action plan is not approved yet or is already completed.',
         'evidence_required' => 'Attach at least one piece of supporting evidence before submitting the progress update.',
@@ -125,5 +178,6 @@ return [
         'created' => 'Treatment plan saved as Draft.',
         'updated' => 'Treatment plan saved.',
         'deleted' => 'Treatment plan deleted.',
+        'opinion_given' => 'Opinion sent. The risk acceptance has moved on to the Board of Directors.',
     ],
 ];

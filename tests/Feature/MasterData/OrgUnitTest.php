@@ -28,7 +28,7 @@ it('restricts access to the work unit page by role', function (Role $role, int $
     $response = $this->actingAs(userWithRole($role))->get(route('master-data.org-units'))->assertStatus($status);
 
     if ($status === 200) {
-        $response->assertInertia(fn (Assert $page) => $page->component('master-data/org-units')->has('masterDataTabs', 10));
+        $response->assertInertia(fn (Assert $page) => $page->component('master-data/org-units')->has('masterDataTabs', 12));
     }
 })->with([
     'Risk Admin' => [Role::RiskAdmin, 200],

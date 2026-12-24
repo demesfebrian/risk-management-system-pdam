@@ -7,6 +7,7 @@ namespace App\Http\Requests\Assessments;
 use App\Domain\Assessments\Data\ControlData;
 use App\Domain\Assessments\Data\RiskAssessmentData;
 use App\Domain\Assessments\Data\ScoreInput;
+use App\Domain\Assessments\Enums\ControlDesign;
 use App\Domain\Assessments\Enums\ControlEffectiveness;
 use App\Domain\Assessments\Enums\ControlType;
 use App\Domain\Assessments\Enums\ScoreType;
@@ -17,6 +18,8 @@ use App\Domain\MasterData\Models\RiskPeriod;
 use App\Domain\Risks\Models\Risk;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+use LogicException;
 
 // FR-RA-01..06. Dipakai untuk membuat (route {risk}) dan mengubah (route {assessment}) penilaian.
 class RiskAssessmentRequest extends FormRequest
@@ -50,6 +53,7 @@ class RiskAssessmentRequest extends FormRequest
             'controls' => ['array', 'max:'.RiskAssessment::MAX_CONTROLS],
             'controls.*.name' => ['required', 'string', 'max:255'],
             'controls.*.type' => ['required', Rule::enum(ControlType::class)],
+            'controls.*.design' => ['required', Rule::enum(ControlDesign::class)],
             'controls.*.effectiveness' => ['required', Rule::enum(ControlEffectiveness::class)],
             'controls.*.description' => ['nullable', 'string', 'max:1000'],
         ];
@@ -88,6 +92,7 @@ class RiskAssessmentRequest extends FormRequest
             'residual_increase_reason' => __('assessments.fields.residual_increase_reason'),
             'controls.*.name' => __('assessments.fields.control_name'),
             'controls.*.type' => __('assessments.fields.control_type'),
+            'controls.*.design' => __('assessments.fields.control_design'),
             'controls.*.effectiveness' => __('assessments.fields.effectiveness'),
             'controls.*.description' => __('assessments.fields.control_description'),
         ];
@@ -99,6 +104,23 @@ class RiskAssessmentRequest extends FormRequest
         }
 
         return $names;
+    }
+
+    /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            foreach ((array) $this->input('controls', []) as $index => $control) {
+                $design = ControlDesign::tryFrom((string) ($control['design'] ?? ''));
+                $effectiveness = ControlEffectiveness::tryFrom((string) ($control['effectiveness'] ?? ''));
+
+                if ($design !== null && $effectiveness !== null && ! $design->allows($effectiveness)) {
+                    $validator->errors()->add("controls.{$index}.effectiveness", __('assessments.errors.design_missing_effective'));
+                }
+            }
+        }];
     }
 
     public function period(): RiskPeriod
@@ -117,6 +139,7 @@ class RiskAssessmentRequest extends FormRequest
             controls: array_map(fn (array $control): ControlData => new ControlData(
                 name: $control['name'],
                 type: ControlType::from($control['type']),
+                design: ControlDesign::from($control['design']),
                 effectiveness: ControlEffectiveness::from($control['effectiveness']),
                 description: (string) ($control['description'] ?? ''),
             ), array_values($validated['controls'] ?? [])),
@@ -126,9 +149,19 @@ class RiskAssessmentRequest extends FormRequest
 
     private function residualIncreased(): bool
     {
-        $score = fn (string $type): ?int => is_numeric($this->input("scores.$type.likelihood")) && is_numeric($this->input("scores.$type.impact"))
-            ? (int) $this->input("scores.$type.likelihood") * (int) $this->input("scores.$type.impact")
-            : null;
+        // BR-02 membandingkan besaran dari sel matriks aktif, bukan hasil kali.
+        $matrix = RiskMatrix::active();
+        $score = function (string $type) use ($matrix): ?int {
+            if ($matrix === null || ! is_numeric($this->input("scores.$type.likelihood")) || ! is_numeric($this->input("scores.$type.impact"))) {
+                return null;
+            }
+
+            try {
+                return $matrix->scoreFor((int) $this->input("scores.$type.likelihood"), (int) $this->input("scores.$type.impact"));
+            } catch (LogicException) {
+                return null;
+            }
+        };
 
         $inherent = $score(ScoreType::Inherent->value);
         $residual = $score(ScoreType::Residual->value);

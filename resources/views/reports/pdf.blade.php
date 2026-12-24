@@ -1,7 +1,3 @@
-@php
-    use App\Domain\Reports\Data\ReportCell;
-    use App\Domain\Reports\Support\ReportValue;
-@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -16,71 +12,65 @@
         table { width: 100%; border-collapse: collapse; }
         .meta { width: auto; margin-bottom: 6px; }
         .meta td { padding: 1px 12px 1px 0; vertical-align: top; }
-        .meta td:first-child { color: #525252; }
+        .meta .label { color: #525252; }
         .data th, .data td { border: 0.5pt solid #d4d4d4; padding: 3px 4px; vertical-align: top; text-align: left; }
         .data thead th { background: #f2f2f2; font-weight: bold; }
         .data tfoot td { font-weight: bold; background: #fafafa; }
         .data tr { page-break-inside: avoid; }
         .num { text-align: right !important; white-space: nowrap; }
+        .data thead th.num { white-space: normal; }
+        .data.dense { font-size: 6pt; }
+        .data.dense th, .data.dense td { padding: 2px 3px; }
         .note, .empty { color: #525252; margin: 4px 0 0; }
-        .cell-colored { text-align: center !important; }
+        .cell-colored { text-align: center !important; white-space: pre-line; }
+        .signatures { margin-top: 24px; page-break-inside: avoid; }
+        .signatures td { width: 50%; height: 60px; vertical-align: top; }
         .data.compact { width: auto; min-width: 45%; }
         .keep { page-break-inside: avoid; }
+        .text { white-space: pre-line; margin: 0; }
+        .page-break { page-break-after: always; }
+        .banner { border: 1pt solid #b91c1c; color: #b91c1c; font-weight: bold; padding: 4px 8px; margin: 0 0 8px; }
+        .flowing h2 { margin: 7px 0 3px; }
+        .flowing .data th, .flowing .data td { padding: 2px 4px; }
+        .flowing .signatures { margin-top: 10px; }
     </style>
 </head>
-<body>
+<body @class(['flowing' => $document->flowing])>
     <p class="org">{{ $organization }}</p>
     <h1>{{ $document->title }}</h1>
+    @if ($document->banner !== null)
+        <p class="banner">{{ $document->banner }}</p>
+    @endif
     <table class="meta">
-        @foreach ($document->meta as $meta)
-            <tr><td>{{ $meta['label'] }}</td><td>{{ $meta['value'] }}</td></tr>
+        {{-- Laporan yang dibatasi jumlah halamannya memakai dua pasang keterangan per baris. --}}
+        @foreach (array_chunk($document->meta, $document->flowing ? 2 : 1) as $pair)
+            <tr>
+                @foreach ($pair as $meta)
+                    <td class="label">{{ $meta['label'] }}</td><td>{{ $meta['value'] }}</td>
+                @endforeach
+            </tr>
         @endforeach
     </table>
 
-    @foreach ($document->sections as $section)
-        {{-- Bagian pendek (ringkasan, heat map) tidak dipotong antarhalaman agar tetap terbaca utuh. --}}
-        <div @class(['keep' => count($section->rows) <= 15])>
-        <h2>{{ $section->title }}</h2>
-        @if ($section->rows === [])
-            <p class="empty">{{ __('reports.empty') }}</p>
-        @else
-            <table @class(['data', 'compact' => count($section->columns) <= 4])>
-                <thead>
-                    <tr>
-                        @foreach ($section->columns as $column)
-                            <th @class(['num' => $column->type->isNumeric()])>{{ $column->label }}</th>
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($section->rows as $row)
-                        <tr>
-                            @foreach ($row as $index => $value)
-                                @php($column = $section->columns[$index])
-                                @if ($value instanceof ReportCell)
-                                    <td class="cell-colored" style="background: {{ $value->background }}; color: {{ $value->textColor }};">{{ ReportValue::text($value, $column->type) }}</td>
-                                @else
-                                    <td @class(['num' => $column->type->isNumeric() && is_numeric($value)])>{{ ReportValue::text($value, $column->type) }}</td>
-                                @endif
-                            @endforeach
-                        </tr>
-                    @endforeach
-                </tbody>
-                @if ($section->footer !== null)
-                    <tfoot>
-                        <tr>
-                            @foreach ($section->footer as $index => $value)
-                                <td @class(['num' => $section->columns[$index]->type->isNumeric() && is_numeric($value)])>{{ ReportValue::text($value, $section->columns[$index]->type) }}</td>
-                            @endforeach
-                        </tr>
-                    </tfoot>
-                @endif
-            </table>
+    @foreach (array_filter($document->sections, fn ($section) => ! $section->attachment) as $section)
+        @include('reports.section')
+    @endforeach
+
+    @if ($document->signatures !== [])
+        <table class="signatures">
+            <tr>
+                @foreach ($document->signatures as $signature)
+                    <td>{{ $signature }}<br><br><br><br>(..............................)&nbsp;&nbsp;{{ __('reports.signature_date') }}: ..............</td>
+                @endforeach
+            </tr>
+        </table>
+    @endif
+
+    @foreach (array_values(array_filter($document->sections, fn ($section) => $section->attachment)) as $index => $section)
+        @if ($index === 0)
+            <div class="page-break"></div>
         @endif
-        @if ($section->note !== null)
-            <p class="note">{{ $section->note }}</p>
-        @endif
-        </div>
+        @include('reports.section')
     @endforeach
 </body>
 </html>

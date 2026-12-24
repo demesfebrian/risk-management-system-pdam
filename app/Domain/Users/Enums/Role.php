@@ -15,6 +15,7 @@ enum Role: string
     case Direksi = 'direksi';
     case DewanPengawas = 'dewan-pengawas';
     case Spi = 'spi';
+    case KetuaTimMr = 'ketua-tim-mr';
 
     public function label(): string
     {
@@ -37,6 +38,8 @@ enum Role: string
             self::DewanPengawas => [Permission::RisksView, Permission::RisksViewAll, Permission::IncidentsView],
             // SPI: read-only seluruh data dan audit trail (lini 3).
             self::Spi => [Permission::MasterDataView, Permission::AuditView, Permission::RisksView, Permission::RisksViewAll, Permission::IncidentsView],
+            // Ketua Tim MR memberi pendapat, bukan persetujuan, dan tidak mewarisi hak Risk Admin (FR-RT-08).
+            self::KetuaTimMr => [Permission::RisksView, Permission::RisksViewAll, Permission::RisksGiveOpinion, Permission::ReportsPublish, Permission::IncidentsView],
         };
     }
 }

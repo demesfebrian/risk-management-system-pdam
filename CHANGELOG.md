@@ -61,8 +61,28 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Backup dan pemulihan (NFR-07): `rms:backup` berjalan harian pukul 02:00 (`RMS_BACKUP_TIME`) dan membuat satu arsip zip berisi dump MySQL, file privat (lampiran, logo, foto), dan manifest berchecksum. Pada hari Minggu arsip disalin sebagai salinan mingguan. Arsip harian disimpan 30 hari dan mingguan 1 tahun, dibaca dari nama file. Lokasi diatur `RMS_BACKUP_PATH`, enkripsi AES-256 opsional lewat `RMS_BACKUP_PASSWORD`. `rms:restore` memulihkan database dan mengganti file privat setelah verifikasi checksum, dengan konfirmasi dan mode pemeliharaan. Endpoint `/health` menambah komponen `backup` (degraded bila backup terbaru lebih dari 36 jam).
 - Data contoh untuk demo: `php artisan db:seed --class="Database\Seeders\Demo\DemoDataSeeder"` mengisi 14 unit kerja, sekitar 37 pengguna lintas peran, 125 risiko PDAM (produksi, distribusi, pelayanan, keuangan, TI, SDM) dengan penilaian per triwulan, mitigasi dan progres berlampiran bukti, KRI beserta nilainya, sekitar 85 insiden, dan delegasi approval. Seluruh data dibuat lewat Action aplikasi sehingga skor, workflow, dan audit trail konsisten; periode lampau ditutup. Hanya untuk non-produksi, dilewati bila data contoh sudah ada, dan akun contoh berpassword acak yang wajib diganti.
 - Tautan opsional risiko ke SOP asalnya (kode SOP dan rujukan langkah), tampil di detail, dapat dicari dari register, dan ikut diekspor. Impor Excel menerima kolom itu serta K dan D inheren, K dan D residual (kosong berarti disamakan dengan inheren), dan pengendalian; baris dengan skor membuat penilaian Draft pada periode terbuka yang dipilih.
+- Matriks BPKP 5x5 (`rms:install-bpkp-matrix`): besaran diatur per sel di Data Master, dengan skala, level, warna, dan kriteria dampak per kategori (FR-MD-03, FR-MD-04, BR-01).
+- 12 kategori BPKP dengan aturan respons Terima per kategori, serta Area Proses yang dikelola di Data Master (`rms:install-bpkp-taxonomy`) (FR-MD-02).
+- Tanda C/UC pada penyebab, desain A/T pada pengendalian, dan tanda risiko kesehatan masyarakat atau mutu air. Desain T selalu Tidak Efektif (FR-RR-01, FR-RA-01).
+- Laporan Tim MR bulanan, triwulanan, dan tahunan (Formulir D.9) di menu baru: disiapkan dan diterbitkan Ketua Tim MR (permission `reports.publish`), dibaca pengguna yang boleh melihat semua unit. Isi dibekukan saat terbit; PDF dan Excel dibuat dari isi yang dibekukan, dan hasil pindai bertanda tangan dapat diunggah. Tanggal batas laporan bulanan diatur di Data Master > Tim MR (FR-RP-08).
+- Realisasi, kendala, dan tindak lanjut pada update progres mitigasi (FR-RT-03).
+- Laporan Peta Risiko (Formulir D.10) dan Pemantauan Risiko (Formulir D.5); dasbor menampilkan peta target, tren KRI, dan sebaran per area proses. Register, ekspor, laporan, dan dasbor dapat disaring menurut area proses.
+- `rms:migrate-risk-taxonomy` memindahkan risiko ke kategori BPKP dengan mode uji, lembar periksa Excel, dan pembatalan; risiko aktif ditandai "Perlu dinilai ulang" sampai penilaian dengan matriks aktif disetujui.
+- Modul Konteks Risiko (Formulir D.1): sasaran, pemangku kepentingan, serta peraturan dan SOP per unit dan periode, dengan alur persetujuan yang sama, salinan ke periode lain, dan cetakan PDF bercatatan persetujuan elektronik. Sasaran pada formulir risiko dipilih dari konteks unit yang disetujui; tanpa konteks, formulir hanya memperingatkan (FR-CTX-01..04).
+- Peran Ketua Tim MR dan permission `risks.give-opinion`: melihat semua unit dan memberi pendapat atas penerimaan risiko, tanpa hak menyetujui dan tanpa hak Risk Admin. Pendapat atas risiko unitnya sendiri diberikan anggota pengganti yang ditunjuk di Data Master, Tim MR. Setelah pembaruan, jalankan ulang `RolesAndPermissionsSeeder` (FR-RT-08).
+- Penerimaan risiko (Formulir D.7): pilihan penanganan yang dipertimbangkan, pengendalian yang tetap berjalan, KRI yang dipantau, nilai residual saat diajukan, pengingat masa berlaku, tanda perlu ditinjau setelah masa berlaku habis, dan cetakan Berita Acara PDF berisi akun, peran, waktu, dan keputusan setiap tahap (FR-RT-09, FR-RT-10).
+- Insiden (Formulir D.8): lokasi kejadian, tindakan segera, lama gangguan layanan, dan jumlah pelanggan terdampak, juga pada laporan loss event (FR-LE-07).
 
 ### Changed
+
+- Formulir D.10 memuat peta inheren, residual, dan target; sel yang berisi lebih dari 12 risiko menampilkan jumlahnya dan kodenya dicantumkan di bawah peta.
+- Formulir D.5 memuat realisasi, kendala, dan tindak lanjut; level sebelumnya hanya diambil dari penilaian sebelum rentang laporan, atau ditulis "Belum ada".
+- Laporan register risiko memuat penyebab, dampak, dan rancangan pengendalian (Formulir D.4).
+- Penerimaan risiko di atas risk appetite baru dapat diputuskan Direksi setelah ada pendapat Ketua Tim MR atau anggota penggantinya; pengajuan ulang memerlukan pendapat baru (FR-RT-08).
+- Skor dibaca dari sel matriks, bukan dihitung kemungkinan x dampak. Matriks lama diisi hasil perkalian sehingga penilaian yang ada tidak berubah (BR-01).
+- Toleransi risiko berupa uraian, bukan batas skor. Angka lama tetap tersimpan tetapi tidak dipakai.
+- Respons Terima ditolak untuk kategori yang tidak mengizinkannya dan risiko kesehatan masyarakat, dan wajib memiliki masa berlaku paling lama satu tahun (BR-03).
+- Templat impor risiko memuat area proses, C/UC, dan desain pengendalian; templat lama ditolak dengan pesan.
 
 - Antarmuka mulai dipindahkan ke React + Inertia + Tailwind CSS + shadcn/ui (ADR 0002). Tahap 1: layout dengan sidebar, login, ganti password, dan dashboard. Modul lain masih memakai Livewire sampai dimigrasi. Pemeriksaan tipe TypeScript (`npm run types`) ditambahkan.
 - Tahap 2 migrasi antarmuka: register risiko (daftar, filter, ekspor, impor Excel, form, detail) dan penilaian risiko (form dengan pratinjau skor, detail dengan heat map) kini React. Aksi workflow dan lampiran dipindahkan ke endpoint umum (`POST /workflow/{type}/{id}/{action}`, `POST /attachments/{type}/{id}`).
@@ -84,4 +104,5 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Fixed
 
+- Kolom terpotong pada 10 risiko teratas dan register risiko, kartu yang bertumpuk di detail KRI, dan label bulan terakhir grafik tren KRI.
 - Karakter tanda pisah yang rusak (tampil sebagai "â€”" dan "â€“") di pilihan unit induk dan kolom login terakhir pengguna.

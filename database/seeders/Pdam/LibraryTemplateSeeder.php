@@ -13,6 +13,9 @@ use Illuminate\Database\Seeder;
 // Contoh generik pustaka risiko dan kontrol PDAM (FR-MD-06). Templat yang sudah ada (berdasarkan kode) tidak ditimpa.
 class LibraryTemplateSeeder extends Seeder
 {
+    /** Kode kategori lama pada contoh templat => kode kategori BPKP. */
+    private const array CATEGORY_MAP = ['AB' => 'OPR', 'DS' => 'OPR', 'PL' => 'OPR', 'KU' => 'KEU', 'AS' => 'AST', 'KH' => 'KPT', 'LB' => 'OPR', 'TI' => 'OPR'];
+
     /** @var list<array{code: string, category: string, title: string, causes: list<string>, impacts: list<string>}> */
     private const array RISKS = [
         ['code' => 'RT-AB-01', 'category' => 'AB', 'title' => 'Debit air baku menurun', 'causes' => ['Musim kemarau panjang', 'Sedimentasi pada intake'], 'impacts' => ['Produksi air turun', 'Pelayanan pelanggan terganggu']],
@@ -44,7 +47,7 @@ class LibraryTemplateSeeder extends Seeder
         foreach (self::RISKS as $risk) {
             RiskTemplate::query()->firstOrCreate(['code' => $risk['code']], [
                 'title' => $risk['title'],
-                'risk_category_id' => RiskCategory::query()->where('code', $risk['category'])->value('id'),
+                'risk_category_id' => RiskCategory::query()->where('code', self::CATEGORY_MAP[$risk['category']])->value('id'),
                 'causes' => $risk['causes'],
                 'impacts' => $risk['impacts'],
             ]);

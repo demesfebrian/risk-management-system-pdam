@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Risks\Data;
 
+use App\Domain\Assessments\Enums\ControlDesign;
+use App\Domain\Assessments\Enums\ControlEffectiveness;
+
 // Penilaian awal yang dibawa satu baris impor; skor residual yang kosong di file disamakan dengan inheren.
 final readonly class RiskImportAssessment
 {
     /**
-     * @param  list<string>  $controls
+     * @param  list<array{name: string, design: ControlDesign, effectiveness: ControlEffectiveness}>  $controls
      */
     public function __construct(
         public int $periodId,
@@ -22,7 +25,7 @@ final readonly class RiskImportAssessment
     }
 
     /**
-     * @return array{period_id: int, inherent: array{int, int}, residual: array{int, int}, residual_from_inherent: bool, controls: list<string>}
+     * @return array{period_id: int, inherent: array{int, int}, residual: array{int, int}, residual_from_inherent: bool, controls: list<array{name: string, design: string, effectiveness: string}>}
      */
     public function toPayload(): array
     {
@@ -31,7 +34,11 @@ final readonly class RiskImportAssessment
             'inherent' => [$this->inherentLikelihood, $this->inherentImpact],
             'residual' => [$this->residualLikelihood, $this->residualImpact],
             'residual_from_inherent' => $this->residualFromInherent,
-            'controls' => $this->controls,
+            'controls' => array_map(fn (array $control): array => [
+                'name' => $control['name'],
+                'design' => $control['design']->value,
+                'effectiveness' => $control['effectiveness']->value,
+            ], $this->controls),
         ];
     }
 
@@ -50,7 +57,11 @@ final readonly class RiskImportAssessment
             residualLikelihood: (int) $residual[0],
             residualImpact: (int) $residual[1],
             residualFromInherent: (bool) $payload['residual_from_inherent'],
-            controls: array_values(array_map('strval', (array) $payload['controls'])),
+            controls: array_values(array_map(fn (array $control): array => [
+                'name' => (string) $control['name'],
+                'design' => ControlDesign::from((string) $control['design']),
+                'effectiveness' => ControlEffectiveness::from((string) $control['effectiveness']),
+            ], (array) $payload['controls'])),
         );
     }
 }

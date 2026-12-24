@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Assessments\Models;
 
+use App\Domain\Assessments\Enums\ControlDesign;
 use App\Domain\Assessments\Enums\ControlEffectiveness;
 use App\Domain\Assessments\Enums\ControlType;
 use App\Domain\Audit\Concerns\Auditable;
@@ -16,11 +17,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $risk_assessment_id
  * @property string $name
  * @property ControlType $type
+ * @property ?ControlDesign $design
  * @property ControlEffectiveness $effectiveness
  * @property ?string $description
  * @property int $position
  */
-#[Fillable(['name', 'type', 'effectiveness', 'description', 'position'])]
+#[Fillable(['name', 'type', 'design', 'effectiveness', 'description', 'position'])]
 class RiskControl extends Model
 {
     use Auditable;
@@ -29,6 +31,7 @@ class RiskControl extends Model
     {
         return [
             'type' => ControlType::class,
+            'design' => ControlDesign::class,
             'effectiveness' => ControlEffectiveness::class,
         ];
     }

@@ -29,6 +29,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $risk_treatment_id
  * @property int $progress
  * @property string $note
+ * @property ?string $realization
+ * @property ?string $obstacles
+ * @property ?string $follow_up
  * @property TreatmentStatus $status
  * @property int $created_by
  * @property \Illuminate\Support\Carbon $created_at
@@ -38,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Collection<int, \App\Domain\Attachments\Models\Attachment> $attachments
  * @property-read Collection<int, \App\Domain\Workflow\Models\Approval> $approvals
  */
-#[Fillable(['progress', 'note'])]
+#[Fillable(['progress', 'note', 'realization', 'obstacles', 'follow_up'])]
 #[UsePolicy(TreatmentProgressUpdatePolicy::class)]
 class TreatmentProgressUpdate extends Model implements Approvable, Attachable, HasWorkflowHooks
 {

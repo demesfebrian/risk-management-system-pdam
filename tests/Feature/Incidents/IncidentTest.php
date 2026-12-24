@@ -9,6 +9,7 @@ use App\Domain\Incidents\Models\Incident;
 use App\Domain\Incidents\Models\IncidentAction;
 use App\Domain\Incidents\Models\IncidentType;
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Users\Enums\Role;
@@ -369,7 +370,7 @@ it('proposes a new risk from an incident and links it (FR-LE-04)', function () {
             $values = $page->toArray()['props']['values'];
         });
 
-    $this->actingAs($this->officer)->post(route('risks.store'), [...$values, 'impacts' => ['Pengaliran terhenti']])
+    $this->actingAs($this->officer)->post(route('risks.store'), [...$values, 'process_area_id' => (string) ProcessArea::factory()->create()->id, 'cause_types' => ['UC'], 'impacts' => ['Pengaliran terhenti']])
         ->assertSessionHasNoErrors();
 
     $risk = Risk::query()->latest('id')->firstOrFail();
@@ -388,4 +389,44 @@ it('ignores incidents the user cannot see when proposing a risk', function () {
             ->where('fromIncident', false)
             ->where('values.title', '')
             ->where('values.incident', null));
+});
+
+it('records service impact, location, and immediate action with an audit trail (FR-LE-07)', function () {
+    postIncident($this, [
+        'location' => 'Jl. Merdeka, Desa Contoh',
+        'immediate_action' => 'Menutup katup dan mengirim tangki air.',
+        'disruption_hours' => '6,5',
+        'affected_customers' => '1.250',
+    ])->assertSessionHasNoErrors();
+    $incident = Incident::sole();
+
+    expect($incident->location)->toBe('Jl. Merdeka, Desa Contoh')
+        ->and($incident->disruption_hours)->toBe('6.50')
+        ->and((int) $incident->affected_customers)->toBe(1250);
+
+    $log = AuditLog::where('auditable_type', 'incident')->where('event', 'created')->sole();
+    expect($log->new_values)->toHaveKeys(['location', 'immediate_action', 'disruption_hours', 'affected_customers']);
+
+    $page = incidentPage($this, $this->officer, $incident)['incident'];
+    expect($page['disruptionHours'])->toBe('6,5')->and($page['affectedCustomers'])->toBe('1.250');
+
+    $this->actingAs($this->officer)->get(route('incidents.edit', $incident))
+        ->assertInertia(fn (Assert $page) => $page->where('values.disruption_hours', '6,5')->where('values.affected_customers', '1250'));
+
+    postIncident($this, ['disruption_hours' => '-1', 'affected_customers' => 'banyak'])->assertSessionHasErrors(['disruption_hours', 'affected_customers']);
+
+    foreach (['id', 'en'] as $locale) {
+        foreach (['location', 'immediate_action', 'disruption_hours', 'affected_customers'] as $field) {
+            expect(trans()->hasForLocale('incidents.fields.'.$field, $locale))->toBeTrue();
+        }
+    }
+});
+
+it('still opens older incidents without the new columns (FR-LE-07)', function () {
+    $incident = reportIncident($this);
+    expect($incident->disruption_hours)->toBeNull()->and($incident->location)->toBeNull();
+
+    $page = incidentPage($this, $this->officer, $incident)['incident'];
+    expect($page['disruptionHours'])->toBeNull()->and($page['affectedCustomers'])->toBeNull();
+    $this->actingAs($this->officer)->get(route('incidents.edit', $incident))->assertOk();
 });

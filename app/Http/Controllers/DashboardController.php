@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskPeriod;
 use App\Domain\Reports\Actions\BuildAccountSummaryAction;
@@ -38,8 +39,9 @@ class DashboardController extends Controller
                 'period' => $period,
                 'unit' => $request->string('unit')->toString(),
                 'category' => $request->string('category')->toString(),
+                'process_area' => $request->string('process_area')->toString(),
             ];
-            $data = $buildDashboard->execute($user, DashboardFilters::fromInput($filters['period'], $filters['unit'], $filters['category']));
+            $data = $buildDashboard->execute($user, DashboardFilters::fromInput($filters['period'], $filters['unit'], $filters['category'], $filters['process_area']));
 
             return Inertia::render('dashboard', [
                 ...$props,
@@ -54,8 +56,10 @@ class DashboardController extends Controller
                     ], ReportOptions::units($user)),
                     'categories' => RiskCategory::query()->topLevel()->orderBy('code')->get()
                         ->map(fn (RiskCategory $option): array => ['value' => (string) $option->id, 'label' => $option->code.' · '.$option->name])->all(),
+                    'processAreas' => ProcessArea::query()->orderBy('name')->get()
+                        ->map(fn (ProcessArea $option): array => ['value' => (string) $option->id, 'label' => $option->name])->all(),
                 ],
-                'data' => (new DashboardPresenter($user, $filters['unit']))->present($data),
+                'data' => (new DashboardPresenter($user, $filters['unit'], $filters['process_area']))->present($data),
                 'dashboardUrl' => route('dashboard'),
             ]);
         }

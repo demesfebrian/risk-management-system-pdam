@@ -22,6 +22,7 @@ return [
 
     'sections' => [
         'event' => 'Kejadian',
+        'disruption' => 'Gangguan layanan',
         'loss' => 'Kerugian',
         'follow_up' => 'Verifikasi dan keterkaitan',
     ],
@@ -31,6 +32,10 @@ return [
         'title' => 'Judul kejadian',
         'description' => 'Uraian kejadian',
         'cause' => 'Penyebab',
+        'location' => 'Lokasi kejadian',
+        'immediate_action' => 'Tindakan segera',
+        'disruption_hours' => 'Lama gangguan (jam)',
+        'affected_customers' => 'Pelanggan terdampak',
         'unit' => 'Unit kerja',
         'type' => 'Jenis kejadian',
         'category' => 'Kategori risiko',
@@ -54,6 +59,10 @@ return [
 
     'help' => [
         'code' => 'Kode insiden dibuat otomatis dari unit dan tahun diketahui.',
+        'description' => 'Jangan menulis nama orang yang diduga bersalah.',
+        'location' => 'Opsional. Mis. nama jalan, desa, atau instalasi.',
+        'immediate_action' => 'Opsional. Tindakan yang sudah dilakukan saat kejadian.',
+        'disruption' => 'Kosongkan bila layanan tidak terganggu. Jam boleh memakai koma desimal, mis. 2,5.',
         'unit' => 'Unit tempat kejadian. Satu insiden dicatat pada satu unit.',
         'loss' => 'Dalam rupiah. Boleh memakai titik ribuan dan koma desimal, mis. 1.500.000,50. Kosongkan bila nol. Kerugian bersih = kerugian aktual − pemulihan.',
         'verifier' => 'Risk Owner unit ini atau unit induknya. Pelapor tidak dapat memverifikasi laporannya sendiri.',

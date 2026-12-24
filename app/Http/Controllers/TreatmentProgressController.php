@@ -29,7 +29,7 @@ class TreatmentProgressController extends Controller
     public function store(ProgressUpdateRequest $request, RiskTreatment $treatment, CreateProgressUpdateAction $createProgress): RedirectResponse
     {
         try {
-            $update = $createProgress->execute($treatment, $request->progress(), $request->note(), $this->actor($request));
+            $update = $createProgress->execute($treatment, $request->progress(), $request->note(), $this->actor($request), $request->details());
         } catch (LogicException) {
             return back()->with('error', __('treatments.errors.pending_progress'));
         }
@@ -51,6 +51,9 @@ class TreatmentProgressController extends Controller
                 'id' => $progressUpdate->id,
                 'progress' => $progressUpdate->progress,
                 'note' => $progressUpdate->note,
+                'realization' => $progressUpdate->realization,
+                'obstacles' => $progressUpdate->obstacles,
+                'followUp' => $progressUpdate->follow_up,
                 'creator' => $progressUpdate->creator->name,
                 'createdAt' => Present::dateTime($progressUpdate->created_at),
                 'status' => Present::status($progressUpdate->status),
@@ -72,7 +75,7 @@ class TreatmentProgressController extends Controller
 
     public function update(ProgressUpdateRequest $request, TreatmentProgressUpdate $progressUpdate, UpdateProgressUpdateAction $updateProgress): RedirectResponse
     {
-        $updateProgress->execute($progressUpdate, $request->progress(), $request->note());
+        $updateProgress->execute($progressUpdate, $request->progress(), $request->note(), $request->details());
 
         return back()->with('status', __('treatments.progress.saved'));
     }

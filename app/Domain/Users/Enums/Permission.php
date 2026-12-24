@@ -19,6 +19,10 @@ enum Permission: string
     case RisksApprove = 'risks.approve';
     // Tahap kedua persetujuan risk acceptance di atas appetite (FR-RT-07).
     case RisksApproveAcceptance = 'risks.approve-acceptance';
+    // Pendapat atas penerimaan risiko sebelum keputusan Direksi; bukan persetujuan (FR-RT-08).
+    case RisksGiveOpinion = 'risks.give-opinion';
+    // Menyusun dan menerbitkan laporan bulanan, triwulanan, dan tahunan Tim MR (FR-RP-08).
+    case ReportsPublish = 'reports.publish';
     case IncidentsView = 'incidents.view';
     // Pelaporan insiden oleh pengguna yang punya unit kerja (FR-LE-01).
     case IncidentsReport = 'incidents.report';

@@ -9,7 +9,7 @@ use App\Domain\Risks\Models\Risk;
 use App\Domain\Users\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
-// Pembatasan unit kerja pembuat laporan (FR-UM-06) ditambah filter unit dan kategori laporan.
+// Pembatasan unit kerja pembuat laporan (FR-UM-06) ditambah filter unit, kategori, dan area proses laporan.
 final class ReportScope
 {
     /**
@@ -23,6 +23,7 @@ final class ReportScope
 
         return $risk->visibleTo($user)
             ->when($unitIds !== null, fn (Builder $query) => $query->whereIn('org_unit_id', $unitIds))
-            ->when($categoryIds !== null, fn (Builder $query) => $query->whereIn('risk_category_id', $categoryIds));
+            ->when($categoryIds !== null, fn (Builder $query) => $query->whereIn('risk_category_id', $categoryIds))
+            ->when($filters->processAreaId !== null, fn (Builder $query) => $query->where('process_area_id', $filters->processAreaId));
     }
 }

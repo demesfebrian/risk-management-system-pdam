@@ -12,8 +12,10 @@ use App\Domain\Incidents\Enums\IncidentStatus;
 use App\Domain\Incidents\Models\Incident;
 use App\Domain\Kri\Enums\KriStatus;
 use App\Domain\Kri\Enums\RiskKriStatus;
+use App\Domain\Kri\Models\KriValue;
 use App\Domain\Kri\Models\RiskKri;
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskLevel;
 use App\Domain\MasterData\Models\RiskMatrix;
@@ -47,31 +49,36 @@ class BuildDashboardAction
             ? RiskCategory::query()->whereKey($filters->categoryId)->orWhere('parent_id', $filters->categoryId)->pluck('id')->all()
             : null;
 
-        $riskScope = fn (Builder $risk) => $this->scopeRisks($risk, $user, $unitIds, $categoryIds);
+        $riskScope = fn (Builder $risk) => $this->scopeRisks($risk, $user, $unitIds, $categoryIds, $filters->processAreaId);
 
-        $matrix = RiskMatrix::active();
         $assessments = $this->assessments($period, $riskScope);
-        [$inherentCells, $residualCells, $otherMatrix] = $this->heatMaps($assessments, $matrix);
+        $matrix = self::displayMatrix($assessments);
+        // Besaran dari matriks berbeda tidak sebanding, jadi peta, level, peringkat, dan appetite hanya memakai satu matriks.
+        $comparable = $assessments->filter(fn (RiskAssessment $assessment): bool => $assessment->risk_matrix_id === $matrix?->id)->values();
+        $riskKris = $this->riskKris($riskScope);
 
         return new DashboardData(
             period: $period,
             matrix: $matrix,
             assessedCount: $assessments->count(),
-            aboveAppetiteCount: $assessments->filter(fn (RiskAssessment $assessment): bool => $assessment->exceedsAppetite())->count(),
-            otherMatrixCount: $otherMatrix,
-            inherentCells: $inherentCells,
-            residualCells: $residualCells,
-            levels: $this->levels($assessments, $matrix),
-            categories: $this->categories($assessments),
-            topRisks: $this->topRisks($assessments),
+            aboveAppetiteCount: $comparable->filter(fn (RiskAssessment $assessment): bool => $assessment->exceedsAppetite())->count(),
+            otherMatrixCount: $assessments->count() - $comparable->count(),
+            inherentCells: $this->cells($comparable, ScoreType::Inherent),
+            residualCells: $this->cells($comparable, ScoreType::Residual),
+            targetCells: $this->cells($comparable, ScoreType::Target),
+            levels: $this->levels($comparable, $matrix),
+            categories: $this->categories($assessments, $matrix),
+            processAreas: $this->processAreas($assessments, $matrix),
+            topRisks: $this->topRisks($comparable),
             mitigationByUnit: $this->mitigationByUnit($riskScope),
-            kriCounts: $this->kriCounts($riskKris = $this->riskKris($riskScope)),
+            kriCounts: $this->kriCounts($riskKris),
             redKris: $riskKris
                 ->filter(fn (RiskKri $riskKri): bool => $riskKri->latestValue?->status === KriStatus::Red)
                 ->sortByDesc(fn (RiskKri $riskKri): string => (string) $riskKri->latestValue?->period_start->toDateString())
                 ->take(self::RED_KRIS)
                 ->values(),
-            lossTrend: $this->lossTrend($user, $unitIds, $categoryIds),
+            kriTrend: $this->kriTrend($riskKris),
+            lossTrend: $this->lossTrend($user, $unitIds, $categoryIds, $filters->processAreaId),
         );
     }
 
@@ -94,12 +101,14 @@ class BuildDashboardAction
      * @param  list<int>|null  $categoryIds
      * @return Builder<Risk>
      */
-    private function scopeRisks(Builder $risk, User $user, ?array $unitIds, ?array $categoryIds): Builder
+    private function scopeRisks(Builder $risk, User $user, ?array $unitIds, ?array $categoryIds, ?int $processAreaId): Builder
     {
         return $risk->visibleTo($user)
             ->when($unitIds !== null, fn (Builder $query) => $query->whereIn('org_unit_id', $unitIds))
-            ->when($categoryIds !== null, fn (Builder $query) => $query->whereIn('risk_category_id', $categoryIds));
+            ->when($categoryIds !== null, fn (Builder $query) => $query->whereIn('risk_category_id', $categoryIds))
+            ->when($processAreaId !== null, fn (Builder $query) => $query->where('process_area_id', $processAreaId));
     }
+
     /**
      * @return Collection<int, RiskAssessment>
      */
@@ -113,49 +122,48 @@ class BuildDashboardAction
             ->where('status', AssessmentStatus::Approved)
             ->where('risk_period_id', $period->id)
             ->whereHas('risk', $riskScope)
-            ->with(['risk.orgUnit', 'risk.category.parent', 'scores'])
+            ->with(['risk.orgUnit', 'risk.category.parent', 'risk.processArea', 'scores'])
             ->get();
     }
 
     /**
-     * Penilaian dengan matriks lain tidak dipetakan karena ukuran skalanya bisa berbeda.
+     * Matriks aktif, kecuali seluruh penilaian periode itu memakai matriks lain (periode sebelum matriks diganti).
      *
      * @param  Collection<int, RiskAssessment>  $assessments
-     * @return array{0: array<string, int>, 1: array<string, int>, 2: int}
      */
-    private function heatMaps(Collection $assessments, ?RiskMatrix $matrix): array
+    public static function displayMatrix(Collection $assessments): ?RiskMatrix
     {
-        $inherent = [];
-        $residual = [];
-        $other = 0;
+        $active = RiskMatrix::active();
+        $counts = $assessments->countBy('risk_matrix_id');
 
-        foreach ($assessments as $assessment) {
-            if ($matrix === null || $assessment->risk_matrix_id !== $matrix->id) {
-                $other++;
-
-                continue;
-            }
-
-            foreach ([ScoreType::Inherent, ScoreType::Residual] as $type) {
-                $score = $assessment->score($type);
-                if ($score === null) {
-                    continue;
-                }
-
-                $key = $score->likelihood.':'.$score->impact;
-                if ($type === ScoreType::Inherent) {
-                    $inherent[$key] = ($inherent[$key] ?? 0) + 1;
-                } else {
-                    $residual[$key] = ($residual[$key] ?? 0) + 1;
-                }
-            }
+        if ($counts->isEmpty() || ($active !== null && $counts->has($active->id))) {
+            return $active;
         }
 
-        return [$inherent, $residual, $other];
+        return RiskMatrix::query()->with(['scales', 'levels', 'cells'])->find($counts->sortDesc()->keys()->first());
     }
 
     /**
-     * Sebaran level residual; level matriks aktif selalu tampil berurutan, termasuk yang kosong.
+     * @param  Collection<int, RiskAssessment>  $assessments
+     * @return array<string, int>
+     */
+    private function cells(Collection $assessments, ScoreType $type): array
+    {
+        $cells = [];
+
+        foreach ($assessments as $assessment) {
+            $score = $assessment->score($type);
+            if ($score !== null) {
+                $key = $score->likelihood.':'.$score->impact;
+                $cells[$key] = ($cells[$key] ?? 0) + 1;
+            }
+        }
+
+        return $cells;
+    }
+
+    /**
+     * Sebaran level residual; level matriks yang ditampilkan selalu tampil berurutan, termasuk yang kosong.
      *
      * @param  Collection<int, RiskAssessment>  $assessments
      * @return list<array{name: string, color: string, count: int}>
@@ -186,7 +194,7 @@ class BuildDashboardAction
      * @param  Collection<int, RiskAssessment>  $assessments
      * @return list<array{category: RiskCategory, count: int, above: int}>
      */
-    private function categories(Collection $assessments): array
+    private function categories(Collection $assessments, ?RiskMatrix $matrix): array
     {
         $rows = [];
 
@@ -194,12 +202,40 @@ class BuildDashboardAction
             $category = $assessment->risk->category->parent ?? $assessment->risk->category;
             $rows[$category->id] ??= ['category' => $category, 'count' => 0, 'above' => 0];
             $rows[$category->id]['count']++;
-            $rows[$category->id]['above'] += $assessment->exceedsAppetite() ? 1 : 0;
+            $rows[$category->id]['above'] += $this->isAboveAppetite($assessment, $matrix) ? 1 : 0;
         }
 
         usort($rows, fn (array $a, array $b): int => [$b['count'], $a['category']->code] <=> [$a['count'], $b['category']->code]);
 
         return $rows;
+    }
+
+    /**
+     * Risiko lama yang belum punya area proses dikumpulkan di baris tersendiri agar jumlahnya tetap cocok.
+     *
+     * @param  Collection<int, RiskAssessment>  $assessments
+     * @return list<array{area: ?ProcessArea, count: int, above: int}>
+     */
+    private function processAreas(Collection $assessments, ?RiskMatrix $matrix): array
+    {
+        $rows = [];
+
+        foreach ($assessments as $assessment) {
+            $area = $assessment->risk->processArea;
+            $key = $area->id ?? 0;
+            $rows[$key] ??= ['area' => $area, 'count' => 0, 'above' => 0];
+            $rows[$key]['count']++;
+            $rows[$key]['above'] += $this->isAboveAppetite($assessment, $matrix) ? 1 : 0;
+        }
+
+        usort($rows, fn (array $a, array $b): int => [$b['count'], $a['area']->name ?? ''] <=> [$a['count'], $b['area']->name ?? '']);
+
+        return $rows;
+    }
+
+    private function isAboveAppetite(RiskAssessment $assessment, ?RiskMatrix $matrix): bool
+    {
+        return $assessment->risk_matrix_id === $matrix?->id && $assessment->exceedsAppetite();
     }
 
     /**
@@ -210,18 +246,19 @@ class BuildDashboardAction
      */
     private function topRisks(Collection $assessments): Collection
     {
-        return $assessments
-            ->sort(function (RiskAssessment $a, RiskAssessment $b): int {
-                $key = fn (RiskAssessment $assessment): array => [
-                    $assessment->score(ScoreType::Residual)->score ?? 0,
-                    $assessment->exceedsAppetite() ? 1 : 0,
-                    $assessment->score(ScoreType::Inherent)->score ?? 0,
-                ];
+        return $assessments->sort(self::compareRank(...))->take(self::TOP_RISKS)->values();
+    }
 
-                return ($key($b) <=> $key($a)) ?: strcmp($a->risk->code, $b->risk->code);
-            })
-            ->take(self::TOP_RISKS)
-            ->values();
+    // Dipakai juga oleh laporan Tim MR agar urutan sepuluh risiko teratas sama dengan dashboard.
+    public static function compareRank(RiskAssessment $a, RiskAssessment $b): int
+    {
+        $key = fn (RiskAssessment $assessment): array => [
+            $assessment->score(ScoreType::Residual)->score ?? 0,
+            $assessment->exceedsAppetite() ? 1 : 0,
+            $assessment->score(ScoreType::Inherent)->score ?? 0,
+        ];
+
+        return ($key($b) <=> $key($a)) ?: strcmp($a->risk->code, $b->risk->code);
     }
 
     /**
@@ -288,13 +325,50 @@ class BuildDashboardAction
     }
 
     /**
+     * FR-RP-04: jumlah KRI per warna tiap bulan. Nilai triwulanan dan tahunan berlaku untuk semua bulan di dalam periodenya.
+     *
+     * @param  Collection<int, RiskKri>  $riskKris
+     * @return list<array{month: \Carbon\CarbonImmutable, green: int, yellow: int, red: int, no_threshold: int}>
+     */
+    private function kriTrend(Collection $riskKris): array
+    {
+        $first = RiskKri::today()->startOfMonth()->subMonths(self::TREND_MONTHS - 1);
+        $values = KriValue::query()
+            ->whereIn('risk_kri_id', $riskKris->modelKeys())
+            ->where('period_start', '>=', $first->startOfYear()->toDateString())
+            ->orderBy('period_start')
+            ->get(['risk_kri_id', 'period_start', 'status'])
+            ->groupBy('risk_kri_id');
+
+        $rows = [];
+        for ($i = 0; $i < self::TREND_MONTHS; $i++) {
+            $month = $first->addMonths($i);
+            $row = ['month' => $month, 'green' => 0, 'yellow' => 0, 'red' => 0, 'no_threshold' => 0];
+
+            foreach ($riskKris as $riskKri) {
+                $from = $riskKri->kri->frequency->periodStart($month)->toDateString();
+                $to = $month->endOfMonth()->toDateString();
+                $value = $values->get($riskKri->id)?->last(fn (KriValue $value): bool => $value->period_start->toDateString() >= $from && $value->period_start->toDateString() <= $to);
+
+                if ($value !== null) {
+                    $row[$value->status->value]++;
+                }
+            }
+
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
      * FR-RP-04: insiden terverifikasi per bulan kejadian, 12 bulan terakhir termasuk bulan berjalan.
      *
      * @param  list<int>|null  $unitIds
      * @param  list<int>|null  $categoryIds
      * @return list<array{month: \Carbon\CarbonImmutable, count: int, net_loss: string}>
      */
-    private function lossTrend(User $user, ?array $unitIds, ?array $categoryIds): array
+    private function lossTrend(User $user, ?array $unitIds, ?array $categoryIds, ?int $processAreaId): array
     {
         $first = Incident::today()->startOfMonth()->subMonths(self::TREND_MONTHS - 1);
         $buckets = [];
@@ -310,6 +384,7 @@ class BuildDashboardAction
             ->where('occurred_at', '>=', $first->toDateString())
             ->when($unitIds !== null, fn (Builder $query) => $query->whereIn('org_unit_id', $unitIds))
             ->when($categoryIds !== null, fn (Builder $query) => $query->whereIn('risk_category_id', $categoryIds))
+            ->when($processAreaId !== null, fn (Builder $query) => $query->whereHas('risk', fn (Builder $risk) => $risk->where('process_area_id', $processAreaId)))
             ->get(['occurred_at', 'net_loss']);
 
         foreach ($incidents as $incident) {

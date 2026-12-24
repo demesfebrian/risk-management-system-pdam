@@ -35,6 +35,7 @@ class ReportRequest extends FormRequest
             'period' => [Rule::requiredIf($type?->usesPeriod() ?? false), 'nullable', Rule::exists('risk_periods', 'id')],
             'unit' => ['nullable', Rule::in(array_map(fn (array $row): string => (string) $row['unit']->id, ReportOptions::units($this->actor())))],
             'category' => ['nullable', Rule::exists('risk_categories', 'id')->whereNull('parent_id')],
+            'process_area' => ['nullable', Rule::exists('process_areas', 'id')],
             'from' => [Rule::requiredIf($type?->usesDateRange() ?? false), 'nullable', 'date_format:Y-m-d'],
             'to' => [Rule::requiredIf($type?->usesDateRange() ?? false), 'nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ];
@@ -51,6 +52,7 @@ class ReportRequest extends FormRequest
             'period' => __('reports.fields.period'),
             'unit' => __('reports.fields.unit'),
             'category' => __('reports.fields.category'),
+            'process_area' => __('reports.fields.process_area'),
             'from' => __('reports.fields.from'),
             'to' => __('reports.fields.to'),
         ];
@@ -71,6 +73,7 @@ class ReportRequest extends FormRequest
         $type = $this->reportType();
         $unit = $this->string('unit')->toString();
         $category = $this->string('category')->toString();
+        $processArea = $this->string('process_area')->toString();
 
         return new ReportFilters(
             periodId: $type->usesPeriod() ? $this->integer('period') : null,
@@ -78,6 +81,7 @@ class ReportRequest extends FormRequest
             categoryId: $category !== '' ? (int) $category : null,
             from: $type->usesDateRange() ? CarbonImmutable::parse($this->string('from')->toString()) : null,
             to: $type->usesDateRange() ? CarbonImmutable::parse($this->string('to')->toString()) : null,
+            processAreaId: $processArea !== '' ? (int) $processArea : null,
         );
     }
 

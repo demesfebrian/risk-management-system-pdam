@@ -10,7 +10,7 @@ use App\Domain\MasterData\Models\RiskMatrix;
 use InvalidArgumentException;
 use LogicException;
 
-// BR-01: skor = kemungkinan × dampak; level dari rentang skor pada matriks aktif.
+// BR-01 (revisi Buku Pedoman v8): besaran dibaca dari sel matriks; level dari rentang besaran pada matriks.
 class CalculateRiskScoreAction
 {
     public function execute(int $likelihood, int $impact, ?RiskMatrix $matrix = null): RiskScore
@@ -21,7 +21,8 @@ class CalculateRiskScoreAction
             throw new InvalidArgumentException("Nilai di luar skala matriks {$matrix->likelihood_size}×{$matrix->impact_size}.");
         }
 
-        $score = $likelihood * $impact;
+        $score = $matrix->scoreFor($likelihood, $impact)
+            ?? throw new LogicException("Sel kemungkinan {$likelihood} dan dampak {$impact} belum diisi pada matriks {$matrix->name}.");
         $level = $matrix->levelForScore($score)
             ?? throw new LogicException("Skor {$score} tidak tercakup rentang level matriks.");
 

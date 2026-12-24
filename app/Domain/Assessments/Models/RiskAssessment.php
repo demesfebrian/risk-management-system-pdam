@@ -216,6 +216,13 @@ class RiskAssessment extends Model implements Approvable, HasWorkflowHooks
 
         $this->load('scores');
 
+        // Risiko yang tidak boleh diterima wajib bermitigasi walau residualnya di bawah selera.
+        if (! $this->risk->acceptanceAllowed() && ! RiskTreatment::hasMitigationPlan($this->risk, requireApprovedPlan: $action === ApprovalAction::Approve)) {
+            throw new WorkflowBlockedException($action === ApprovalAction::Submit
+                ? 'assessments.errors.mitigation_required'
+                : 'assessments.errors.mitigation_approval_required');
+        }
+
         if (! $this->exceedsAppetite()) {
             return;
         }
@@ -227,7 +234,11 @@ class RiskAssessment extends Model implements Approvable, HasWorkflowHooks
         }
     }
 
+    // Tanda "perlu dinilai ulang" hanya hilang oleh penilaian matriks aktif yang disetujui.
     public function afterWorkflowTransition(ApprovalAction $action, User $actor): void
     {
+        if ($action === ApprovalAction::Approve && $this->risk->needs_reassessment && $this->matrix->is_active) {
+            $this->risk->forceFill(['needs_reassessment' => false])->save();
+        }
     }
 }

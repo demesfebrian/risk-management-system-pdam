@@ -19,6 +19,12 @@ final readonly class ReportSection
         public array $rows,
         public ?array $footer = null,
         public ?string $note = null,
+        // Uraian tanpa tabel, misalnya keputusan yang diminta pada laporan Tim MR.
+        public ?string $text = null,
+        // Lampiran dicetak setelah tempat tanda tangan, mulai di halaman baru.
+        public bool $attachment = false,
+        // Peta risiko tidak boleh terpotong antarhalaman.
+        public bool $keep = false,
     ) {
     }
 }

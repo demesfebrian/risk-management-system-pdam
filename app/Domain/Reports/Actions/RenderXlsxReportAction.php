@@ -39,11 +39,19 @@ class RenderXlsxReportAction
         $info->getStyle('A1:A2')->getFont()->setBold(true);
         $info->getStyle('A2')->getFont()->setSize(14);
 
+        if ($document->banner !== null) {
+            $this->text($info, 'A3', $document->banner);
+        }
+
         $row = 4;
         foreach ($document->meta as $meta) {
             $this->text($info, 'A'.$row, $meta['label']);
             $this->text($info, 'B'.$row, $meta['value']);
             $row++;
+        }
+        foreach ($document->signatures as $signature) {
+            $row++;
+            $this->text($info, 'A'.$row, $signature);
         }
         $info->getColumnDimension('A')->setWidth(24);
         $info->getColumnDimension('B')->setWidth(60);
@@ -70,6 +78,16 @@ class RenderXlsxReportAction
 
     private function section(Worksheet $sheet, ReportSection $section): void
     {
+        if ($section->text !== null) {
+            $this->text($sheet, 'A1', $section->title);
+            $this->text($sheet, 'A2', $section->text);
+            $sheet->getStyle('A1')->getFont()->setBold(true);
+            $sheet->getStyle('A2')->getAlignment()->setWrapText(true)->setVertical('top');
+            $sheet->getColumnDimension('A')->setWidth(110);
+
+            return;
+        }
+
         $lastColumn = Coordinate::stringFromColumnIndex(max(1, count($section->columns)));
 
         foreach ($section->columns as $index => $column) {
@@ -140,6 +158,9 @@ class RenderXlsxReportAction
                 $sheet->getStyle($coordinate)->getNumberFormat()->setFormatCode(self::NUMBER_FORMATS[$type->value]);
             } else {
                 $this->text($sheet, $coordinate, (string) $value);
+                if (str_contains((string) $value, "\n")) {
+                    $sheet->getStyle($coordinate)->getAlignment()->setWrapText(true)->setVertical('top');
+                }
             }
         }
     }

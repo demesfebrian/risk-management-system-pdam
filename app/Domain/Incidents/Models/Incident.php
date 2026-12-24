@@ -38,6 +38,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $title
  * @property string $description
  * @property string $cause
+ * @property ?string $location
+ * @property ?string $immediate_action
+ * @property ?string $disruption_hours
+ * @property ?int $affected_customers
  * @property int $org_unit_id
  * @property int $incident_type_id
  * @property int $risk_category_id
@@ -68,7 +72,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, \App\Domain\Attachments\Models\Attachment> $attachments
  * @property-read Collection<int, \App\Domain\Workflow\Models\Approval> $approvals
  */
-#[Fillable(['title', 'description', 'cause', 'org_unit_id', 'incident_type_id', 'risk_category_id', 'risk_id', 'occurred_at', 'discovered_at', 'potential_loss', 'actual_loss', 'recovery_amount', 'verifier_id'])]
+#[Fillable(['title', 'description', 'cause', 'location', 'immediate_action', 'disruption_hours', 'affected_customers', 'org_unit_id', 'incident_type_id', 'risk_category_id', 'risk_id', 'occurred_at', 'discovered_at', 'potential_loss', 'actual_loss', 'recovery_amount', 'verifier_id'])]
 #[UseFactory(IncidentFactory::class)]
 #[UsePolicy(IncidentPolicy::class)]
 class Incident extends Model implements Approvable, Attachable

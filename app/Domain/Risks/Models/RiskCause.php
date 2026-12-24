@@ -14,12 +14,16 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property int $risk_id
  * @property string $description
+ * @property ?string $controllability
  * @property int $position
  */
-#[Fillable(['description', 'position'])]
+#[Fillable(['description', 'position', 'controllability'])]
 class RiskCause extends Model
 {
     use Auditable;
+
+    /** C = dapat dikendalikan, UC = tidak dapat dikendalikan. */
+    public const array CONTROLLABILITY = ['C', 'UC'];
 
     public function auditLabel(): ?string
     {

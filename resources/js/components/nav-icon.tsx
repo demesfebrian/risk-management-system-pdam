@@ -1,6 +1,8 @@
 import {
+    BookOpenCheck,
     CircleHelp,
     ClipboardCheck,
+    Compass,
     Database,
     FileChartColumn,
     Gauge,
@@ -18,7 +20,9 @@ import {
 
 // Nama ikon dari config/navigation.php (format kebab-case Lucide).
 const icons: Record<string, LucideIcon> = {
+    'book-open-check': BookOpenCheck,
     'clipboard-check': ClipboardCheck,
+    compass: Compass,
     database: Database,
     'file-chart-column': FileChartColumn,
     gauge: Gauge,

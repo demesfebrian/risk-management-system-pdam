@@ -35,15 +35,19 @@ class UpdateRiskMatrixRequest extends FormRequest
             'impact.*.label' => ['required', 'string', 'max:100'],
             'impact.*.description' => ['nullable', 'string', 'max:2000'],
             'impact.*.financial_criteria' => ['nullable', 'string', 'max:2000'],
+            'cells' => ['nullable', 'array', 'size:'.$matrix->likelihood_size],
+            'cells.*' => ['required', 'array', 'size:'.$matrix->impact_size],
+            'cells.*.*' => ['required', 'integer', 'min:1', 'max:999'],
             'levels' => [
                 'required', 'array', 'min:1', 'max:'.self::MAX_LEVELS,
                 function (string $attribute, mixed $value, Closure $fail) use ($matrix): void {
+                    $maxScore = $this->filled('cells') ? $this->maxSubmittedScore() : $matrix->maxScore();
                     $ranges = collect((array) $value)
                         ->filter(fn ($level) => is_numeric($level['min_score'] ?? null) && is_numeric($level['max_score'] ?? null))
                         ->map(fn ($level) => ['min_score' => (int) $level['min_score'], 'max_score' => (int) $level['max_score']]);
 
-                    if ($ranges->count() !== count((array) $value) || ! RiskMatrix::rangesCoverScores($ranges, $matrix->maxScore())) {
-                        $fail(__('master-data.matrix.ranges_invalid', ['max' => $matrix->maxScore()]));
+                    if ($ranges->count() !== count((array) $value) || ! RiskMatrix::rangesCoverScores($ranges, $maxScore)) {
+                        $fail(__('master-data.matrix.ranges_invalid', ['max' => $maxScore]));
                     }
                 },
             ],
@@ -113,6 +117,34 @@ class UpdateRiskMatrixRequest extends FormRequest
             'max_score' => (int) $level['max_score'],
             'color' => mb_strtoupper((string) $level['color']),
         ], (array) $this->validated('levels')));
+    }
+
+    /**
+     * Nilai sel dikirim sebagai baris kemungkinan 1..n berisi kolom dampak 1..n; null bila tidak diubah.
+     *
+     * @return array<int, array<int, int>>|null
+     */
+    public function cells(): ?array
+    {
+        if (! $this->filled('cells')) {
+            return null;
+        }
+
+        $cells = [];
+        foreach (array_values((array) $this->validated('cells')) as $row => $columns) {
+            foreach (array_values((array) $columns) as $column => $score) {
+                $cells[$row + 1][$column + 1] = (int) $score;
+            }
+        }
+
+        return $cells;
+    }
+
+    private function maxSubmittedScore(): int
+    {
+        $scores = collect((array) $this->input('cells'))->flatten()->filter(fn ($score): bool => is_numeric($score));
+
+        return $scores->isEmpty() ? 0 : (int) $scores->max();
     }
 
     public function matrix(): RiskMatrix

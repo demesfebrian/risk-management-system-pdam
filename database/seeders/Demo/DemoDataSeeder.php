@@ -31,6 +31,7 @@ use App\Domain\MasterData\Data\RiskPeriodData;
 use App\Domain\MasterData\Enums\OrgUnitLevel;
 use App\Domain\MasterData\Enums\PeriodType;
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskPeriod;
 use App\Domain\Risks\Actions\CreateRiskAction;
@@ -38,6 +39,8 @@ use App\Domain\Risks\Data\RiskData;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Treatments\Actions\CreateProgressUpdateAction;
 use App\Domain\Treatments\Actions\CreateTreatmentAction;
+use App\Domain\Treatments\Actions\GiveAcceptanceOpinionAction;
+use App\Domain\Treatments\Data\ProgressDetails;
 use App\Domain\Treatments\Data\TreatmentData;
 use App\Domain\Treatments\Enums\TreatmentResponse;
 use App\Domain\Treatments\Models\RiskTreatment;
@@ -83,6 +86,8 @@ class DemoDataSeeder extends Seeder
 
     /** @var list<User> */
     private array $direksi = [];
+
+    private User $riskTeamChair;
 
     private User $riskAdmin;
 
@@ -209,6 +214,7 @@ class DemoDataSeeder extends Seeder
         foreach (range(1, 3) as $i) {
             $this->direksi[] = $make(Role::Direksi, []);
         }
+        $this->riskTeamChair = $make(Role::KetuaTimMr, []);
         foreach ([Role::DewanPengawas, Role::DewanPengawas, Role::Spi, Role::Spi] as $role) {
             $make($role, []);
         }
@@ -228,25 +234,35 @@ class DemoDataSeeder extends Seeder
             }
         });
 
-        // Appetite dan tolerance ditetapkan bila Risk Admin belum mengisinya; kategori anak mewarisi dari induk.
-        RiskCategory::query()->whereNull('parent_id')->whereNull('appetite')->update(['appetite' => self::APPETITE, 'tolerance' => 15]);
+        // Selera risiko ditetapkan bila Risk Admin belum mengisinya; kategori anak mewarisi dari induk.
+        RiskCategory::query()->whereNull('parent_id')->whereNull('appetite')->update(['appetite' => self::APPETITE]);
+    }
+
+    /**
+     * Kode kategori lama pada katalog contoh dipetakan ke kategori BPKP dan Area Proses.
+     *
+     * @return array{0: RiskCategory, 1: ?ProcessArea}
+     */
+    private function resolveTaxonomy(string $legacyCode): array
+    {
+        $prefix = strtok($legacyCode, '.');
+        [$categoryCode, $areaName] = DemoCatalog::BPKP_MAP[$prefix] ?? ['OPR', null];
+
+        return [
+            RiskCategory::query()->where('code', $categoryCode)->firstOrFail(),
+            $areaName === null ? null : ProcessArea::query()->where('name', $areaName)->first(),
+        ];
     }
 
     private function seedRisks(): void
     {
         $kris = Kri::query()->get()->keyBy('code');
-        $categories = RiskCategory::query()->get()->keyBy('code');
 
         foreach (DemoCatalog::SCENARIOS as $scenario) {
-            $category = $categories[$scenario['cat']] ?? null;
-            if ($category === null) {
-                $this->errors[] = "Kategori {$scenario['cat']} tidak ditemukan";
-
-                continue;
-            }
+            [$category, $area] = $this->resolveTaxonomy($scenario['cat']);
 
             foreach ($scenario['units'] as $unitCode) {
-                $this->attempt($scenario['title'].' / '.$unitCode, fn () => $this->seedRisk($scenario, $unitCode, $category, $kris));
+                $this->attempt($scenario['title'].' / '.$unitCode, fn () => $this->seedRisk($scenario, $unitCode, $category, $kris, $area));
             }
         }
     }
@@ -255,7 +271,7 @@ class DemoDataSeeder extends Seeder
      * @param  array<string, mixed>  $s
      * @param  \Illuminate\Support\Collection<string, Kri>  $kris
      */
-    private function seedRisk(array $s, string $unitCode, RiskCategory $category, $kris): void
+    private function seedRisk(array $s, string $unitCode, RiskCategory $category, $kris, ?ProcessArea $area): void
     {
         $this->currentScenario = $s;
         $unit = $this->units[$unitCode];
@@ -277,6 +293,8 @@ class DemoDataSeeder extends Seeder
             identifiedAt: $identified,
             causes: $s['causes'],
             impacts: $s['impacts'],
+            processAreaId: $area?->id,
+            causeTypes: array_map(fn (): string => 'C', $s['causes']),
         ), $officer));
         $this->stats['risks']++;
 
@@ -416,6 +434,9 @@ class DemoDataSeeder extends Seeder
             dueDate: $start->addDays(mt_rand(120, 420)),
             budget: (string) (max(10, $budget + mt_rand(-20, 20)) * 1_000_000).'.00',
             expectedOutput: $output !== '' ? $output : 'Risiko dipantau dan dilaporkan setiap periode.',
+            validUntil: $accept ? $this->today->addDays(mt_rand(30, 330)) : null,
+            optionsConsidered: $accept ? 'Kurangi: biaya lebih besar daripada dampak yang mungkin terjadi. Alihkan: tidak ada pihak yang dapat menanggungnya.' : null,
+            ongoingControls: $accept ? 'Pengendalian yang tercatat pada penilaian tetap berjalan.' : null,
         );
 
         $treatment = $this->as($officer, fn (): RiskTreatment => app(CreateTreatmentAction::class)->execute($risk, $data, $officer));
@@ -435,6 +456,8 @@ class DemoDataSeeder extends Seeder
         if ($accept) {
             // Risk acceptance di atas appetite memerlukan persetujuan Direksi; sebagian dibiarkan menunggu.
             if ($treatment->refresh()->approval_steps >= RiskTreatment::DIREKSI_STEP && mt_rand(1, 100) <= 65) {
+                $chair = $this->riskTeamChair;
+                $this->as($chair, fn () => app(GiveAcceptanceOpinionAction::class)->execute($treatment, $chair, 'Penerimaan dapat dipertimbangkan selama pengendalian yang ada tetap berjalan dan KRI dipantau.'));
                 $director = $this->pick($this->direksi);
                 $this->as($director, fn () => app(ApproveAction::class)->execute($treatment, $director));
             }
@@ -453,7 +476,11 @@ class DemoDataSeeder extends Seeder
 
         for ($i = 0; $i < $updates; $i++) {
             $value = min(100, $value + mt_rand(15, 40));
-            $update = $this->attempt('Progres '.$treatment->id, fn () => $this->as($officer, fn () => app(CreateProgressUpdateAction::class)->execute($treatment->refresh(), $value, $notes[min($i, 3)], $officer)));
+            $update = $this->attempt('Progres '.$treatment->id, fn () => $this->as($officer, fn () => app(CreateProgressUpdateAction::class)->execute($treatment->refresh(), $value, $notes[min($i, 3)], $officer, new ProgressDetails(
+                realization: $value.'% pekerjaan selesai menurut laporan lapangan.',
+                obstacles: $value < 100 ? 'Menunggu material dari pemasok.' : null,
+                followUp: $value < 100 ? 'Memantau jadwal pengiriman setiap minggu.' : null,
+            ))));
             if ($update === null) {
                 return;
             }
@@ -550,7 +577,7 @@ class DemoDataSeeder extends Seeder
         $unit = $this->units[$unitCode];
         $officer = $this->pick($this->officers[$unitCode]);
         $owner = $this->owners[$unitCode];
-        $category = RiskCategory::query()->where('code', $scenario['cat'])->firstOrFail();
+        [$category] = $this->resolveTaxonomy($scenario['cat']);
 
         $occurred = $this->today->subDays(mt_rand(3, 330));
         $actual = mt_rand($min, $max) * 1_000_000;
@@ -572,6 +599,10 @@ class DemoDataSeeder extends Seeder
             actualLoss: number_format($actual, 2, '.', ''),
             recoveryAmount: number_format($recovered, 2, '.', ''),
             verifierId: $owner->id,
+            location: $location,
+            immediateAction: 'Petugas mengamankan lokasi dan memberi tahu pelanggan yang terdampak.',
+            disruptionHours: number_format(mt_rand(2, 48) / 2, 2, '.', ''),
+            affectedCustomers: mt_rand(5, 400) * 10,
         ), $officer));
         $this->stats['incidents']++;
 

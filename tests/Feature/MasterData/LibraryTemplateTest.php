@@ -38,7 +38,7 @@ it('restricts the library page by role', function (Role $role, int $status) {
     $response = $this->actingAs(userWithRole($role))->get(route('master-data.library'))->assertStatus($status);
 
     if ($status === 200) {
-        $response->assertInertia(fn (Assert $page) => $page->component('master-data/library')->has('masterDataTabs', 10));
+        $response->assertInertia(fn (Assert $page) => $page->component('master-data/library')->has('masterDataTabs', 12));
     }
 })->with([
     'Risk Admin' => [Role::RiskAdmin, 200],

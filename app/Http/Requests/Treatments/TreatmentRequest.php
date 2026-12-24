@@ -12,6 +12,7 @@ use App\Domain\Users\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 // FR-RT-01, FR-RT-02, FR-RT-07.
 class TreatmentRequest extends FormRequest
@@ -38,7 +39,15 @@ class TreatmentRequest extends FormRequest
         ];
 
         if ($this->isAcceptance()) {
-            return $base;
+            $today = RiskTreatment::today();
+
+            return [
+                ...$base,
+                'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$today->toDateString(), 'before_or_equal:'.$today->addDays(RiskTreatment::ACCEPTANCE_MAX_DAYS)->toDateString()],
+                'options_considered' => ['nullable', 'string', 'max:5000'],
+                'ongoing_controls' => ['nullable', 'string', 'max:5000'],
+                'monitored_kris' => ['nullable', 'string', 'max:2000'],
+            ];
         }
 
         return [
@@ -56,7 +65,23 @@ class TreatmentRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['due_date.after_or_equal' => __('treatments.errors.start_before_due')];
+        return [
+            'due_date.after_or_equal' => __('treatments.errors.start_before_due'),
+            'valid_until.after_or_equal' => __('treatments.errors.valid_until_range'),
+            'valid_until.before_or_equal' => __('treatments.errors.valid_until_range'),
+        ];
+    }
+
+    /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($this->isAcceptance() && ! $this->risk()->acceptanceAllowed()) {
+                $validator->errors()->add('response', __('treatments.errors.acceptance_not_allowed'));
+            }
+        }];
     }
 
     /**
@@ -72,6 +97,10 @@ class TreatmentRequest extends FormRequest
             'due_date' => __('treatments.fields.due_date'),
             'budget' => __('treatments.fields.budget'),
             'expected_output' => __('treatments.fields.expected_output'),
+            'valid_until' => __('treatments.fields.valid_until'),
+            'options_considered' => __('treatments.fields.options_considered'),
+            'ongoing_controls' => __('treatments.fields.ongoing_controls'),
+            'monitored_kris' => __('treatments.fields.monitored_kris'),
         ];
     }
 
@@ -89,7 +118,16 @@ class TreatmentRequest extends FormRequest
             dueDate: $isPlan ? CarbonImmutable::createFromFormat('Y-m-d', $validated['due_date'])->startOfDay() : null,
             budget: $isPlan && filled($validated['budget'] ?? null) ? number_format((float) $validated['budget'], 2, '.', '') : null,
             expectedOutput: $isPlan ? trim($validated['expected_output']) : null,
+            validUntil: ! $isPlan ? CarbonImmutable::createFromFormat('Y-m-d', $validated['valid_until'])->startOfDay() : null,
+            optionsConsidered: self::text($validated['options_considered'] ?? null),
+            ongoingControls: self::text($validated['ongoing_controls'] ?? null),
+            monitoredKris: self::text($validated['monitored_kris'] ?? null),
         );
+    }
+
+    private static function text(?string $value): ?string
+    {
+        return filled($value) ? trim($value) : null;
     }
 
     public function risk(): Risk

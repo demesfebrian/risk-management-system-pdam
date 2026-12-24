@@ -45,7 +45,7 @@ export function KriTrendChart({ points, yellow, red, unit, labels }: Props) {
                 )}
             </ul>
             <ChartContainer config={config} className="h-[260px] w-full" role="img" aria-label={labels.aria}>
-                <LineChart data={points} margin={{ top: 8, right: 16, left: 0, bottom: 0 }} accessibilityLayer>
+                <LineChart data={points} margin={{ top: 8, right: 32, left: 0, bottom: 0 }} accessibilityLayer>
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
                     <YAxis tickLine={false} axisLine={false} width={64} domain={[min - padding, max + padding]} tickFormatter={(value: number) => number.format(value)} />

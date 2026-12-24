@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\MasterData\Actions;
 
 use App\Domain\Assessments\Models\RiskAssessment;
+use App\Domain\Contexts\Models\RiskContext;
 use App\Domain\MasterData\Exceptions\MasterDataInUseException;
 use App\Domain\MasterData\Models\RiskPeriod;
 use LogicException;
@@ -21,6 +22,10 @@ class DeleteRiskPeriodAction
 
         if (RiskAssessment::query()->where('risk_period_id', $period->id)->exists()) {
             throw new MasterDataInUseException("Periode {$period->name} sudah dipakai penilaian risiko.");
+        }
+
+        if (RiskContext::query()->where('risk_period_id', $period->id)->exists()) {
+            throw new MasterDataInUseException("Periode {$period->name} sudah dipakai konteks risiko.");
         }
 
         $period->delete();

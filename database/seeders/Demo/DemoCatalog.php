@@ -34,6 +34,24 @@ final class DemoCatalog
     public const array CABANG = ['CBK', 'CBU', 'CBS'];
 
     /**
+     * Awalan kode kategori lama pada skenario => [kode kategori BPKP, nama Area Proses].
+     *
+     * @var array<string, array{0: string, 1: ?string}>
+     */
+    public const array BPKP_MAP = [
+        'AB' => ['OPR', 'Air baku dan produksi'],
+        'DS' => ['OPR', 'Distribusi'],
+        'PL' => ['OPR', 'Pelayanan pelanggan'],
+        'TI' => ['OPR', 'Teknologi informasi'],
+        'KU' => ['KEU', 'Keuangan dan anggaran'],
+        'AS' => ['AST', 'Distribusi'],
+        'SD' => ['SDM', 'SDM dan administrasi'],
+        'KH' => ['KPT', 'Air baku dan produksi'],
+        'LB' => ['OPR', 'Air baku dan produksi'],
+        'SR' => ['REP', 'Pelayanan pelanggan'],
+    ];
+
+    /**
      * Skenario risiko. Satu skenario dibuat untuk tiap unit yang tercantum, dengan variasi skor kecil per risiko.
      * Tiap kontrol: [nama, jenis, efektivitas dasar]; 'tr' = [respons, rencana aksi, output, anggaran dalam juta rupiah].
      *

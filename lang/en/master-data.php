@@ -59,15 +59,38 @@ return [
         ],
     ],
 
+    'process_areas' => [
+        'title' => 'Process Areas',
+        'subtitle' => 'Business process areas where risks sit; separate from risk categories and required on new risks.',
+        'search' => 'Search name or scope',
+        'empty' => 'No process areas yet.',
+        'used' => 'Used',
+        'confirm_delete' => 'Delete process area :name?',
+        'in_use' => 'Process area :name is used by risks. Deactivate it instead.',
+        'help_inactive' => 'Inactive areas cannot be chosen on new risks.',
+        'fields' => [
+            'name' => 'Process area',
+            'scope' => 'Scope',
+        ],
+        'actions' => [
+            'create' => 'Add process area',
+            'edit' => 'Edit process area',
+        ],
+        'flash' => [
+            'created' => 'Process area added.',
+            'updated' => 'Process area updated.',
+            'deleted' => 'Process area :name deleted.',
+        ],
+    ],
+
     'categories' => [
         'title' => 'Risk Taxonomy',
-        'subtitle' => 'Two-level risk categories with risk appetite and tolerance per category.',
+        'subtitle' => 'Risk categories with risk appetite (score limit) and tolerance (description) per category.',
         'empty' => 'No risk categories yet.',
         'no_parent' => 'No parent (level 1 category)',
         'inherited' => 'Inherited from the parent category',
         'parent_not_top_level' => 'The parent must be a level 1 category other than the category itself.',
         'has_children' => 'This category has sub-categories, so it must stay at level 1.',
-        'tolerance_below_appetite' => 'Risk tolerance cannot be lower than risk appetite.',
         'in_use' => 'Category :name still has sub-categories. Deactivate it instead.',
         'confirm_delete' => 'Delete category :name?',
 
@@ -77,7 +100,8 @@ return [
             'description' => 'Description',
             'parent' => 'Parent category',
             'appetite' => 'Risk appetite',
-            'tolerance' => 'Risk tolerance',
+            'tolerance' => 'Tolerance',
+            'allows_acceptance' => 'Accept response allowed',
             'status' => 'Status',
         ],
 
@@ -87,9 +111,10 @@ return [
 
         'help' => [
             'parent' => 'Leave empty for a level 1 category; choose a level 1 category to create a sub-category.',
-            'appetite' => 'Appetite and tolerance are residual risk score thresholds.',
+            'appetite' => 'Appetite is a residual score limit. Tolerance is a description of the objective deviation that is still acceptable.',
             'appetite_field' => 'A residual score above this value requires a treatment plan or an approved risk acceptance.',
-            'tolerance_field' => 'The acceptable deviation limit; cannot be lower than the appetite.',
+            'tolerance_field' => 'Write it in the unit of the objective, such as achievement percentage or hours of disruption. It is not a second score limit.',
+            'allows_acceptance' => 'When off, risks of this category cannot be accepted and always need a treatment plan.',
             'child_inherits' => 'Sub-categories use the risk appetite and tolerance of their parent.',
         ],
 
@@ -108,16 +133,19 @@ return [
 
     'matrix' => [
         'title' => 'Risk Matrix',
-        'subtitle' => 'Likelihood and impact scales, risk levels and their score ranges. Score = likelihood × impact.',
+        'subtitle' => 'Likelihood and impact scales, risk levels and their score ranges. The score is read from the matrix cell value.',
         'empty' => 'No risk matrix yet.',
         'active' => 'Active',
         'not_set' => 'Not set',
         'levels_title' => 'Risk levels',
         'scale_title' => ':axis scale',
+        'cells_title' => 'Matrix cell values',
+        'cell_label' => 'Score for likelihood :likelihood and impact :impact',
+        'category_criteria_title' => 'Impact measures per category',
         'heat_map_caption' => 'Rows: likelihood, columns: impact, cells: score.',
         'cell_title' => 'Score :score: :level',
         'ranges_invalid' => 'Level score ranges must be contiguous without gaps or overlaps, from 1 to :max.',
-        'appetite_conflict' => 'The matrix cannot be activated because its maximum score :max is below the risk appetite/tolerance of: :categories. Adjust those categories first.',
+        'appetite_conflict' => 'The matrix cannot be activated because its maximum score :max is below the risk appetite of: :categories. Adjust those categories first.',
         'in_use' => 'Matrix :name is used by risk assessments and cannot be deleted.',
         'confirm_activate' => 'Activate :name? The currently active matrix will be deactivated.',
         'confirm_delete' => 'Delete matrix :name?',
@@ -145,6 +173,7 @@ return [
 
         'help' => [
             'levels' => 'Score ranges must cover 1 to :max without gaps or overlaps.',
+            'cells' => 'Fill every cell with a positive whole number. The highest value sets the upper bound of the level ranges.',
             'create' => 'A new matrix starts with default labels and levels that can be changed afterwards. The first matrix is activated automatically.',
         ],
 
@@ -168,7 +197,7 @@ return [
         'subtitle' => 'Monthly, quarterly or annual assessment periods. Closed periods are locked against changes.',
         'empty' => 'No assessment periods yet.',
         'overlap' => 'The date range overlaps period :name of the same type.',
-        'in_use' => 'Period :name is used by risk assessments and cannot be deleted.',
+        'in_use' => 'Period :name is used by risk assessments or risk contexts and cannot be deleted.',
         'closed_meta' => 'Closed :time by :user',
         'confirm_delete' => 'Delete period :name?',
         'close_title' => 'Close period :name',
@@ -266,6 +295,21 @@ return [
             'saved' => 'Organization identity saved.',
             'reset' => 'Organization identity restored to defaults.',
         ],
+    ],
+
+    'risk_team' => [
+        'title' => 'Risk Management Team',
+        'subtitle' => 'Who gives an opinion on risk acceptances before the Board of Directors decides.',
+        'chairs' => 'Head of the Risk Management Team',
+        'no_chair' => 'None yet. The Super Admin assigns this role from the Users menu.',
+        'alternate' => 'Alternate member',
+        'alternate_help' => 'The team member who gives the opinion when the risk belongs to the unit of the head of the team. Choose a member from another unit.',
+        'none' => 'Not appointed',
+        'how_title' => 'How it works',
+        'how' => 'A risk acceptance above risk appetite is approved by the Risk Owner, receives an opinion from the head of the Risk Management Team, and is then decided by the Board of Directors. The opinion is not an approval. Without it, the Board cannot decide yet.',
+        'due_day' => 'Monthly report due date',
+        'due_day_help' => 'Day of the following month, 1 to :max. The default is 15.',
+        'saved' => 'Risk Management Team settings saved.',
     ],
 
     'notifications' => [

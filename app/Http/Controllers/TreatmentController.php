@@ -8,29 +8,36 @@ use App\Domain\MasterData\Models\OrgUnit;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Treatments\Actions\CreateTreatmentAction;
 use App\Domain\Treatments\Actions\DeleteTreatmentAction;
+use App\Domain\Treatments\Actions\GiveAcceptanceOpinionAction;
+use App\Domain\Treatments\Actions\RenderAcceptancePdfAction;
 use App\Domain\Treatments\Actions\UpdateTreatmentAction;
 use App\Domain\Treatments\Enums\TreatmentProgressStatus;
 use App\Domain\Treatments\Enums\TreatmentResponse;
 use App\Domain\Treatments\Enums\TreatmentStatus;
+use App\Domain\Treatments\Models\RiskAcceptanceOpinion;
 use App\Domain\Treatments\Models\RiskTreatment;
 use App\Domain\Treatments\Models\TreatmentExtension;
 use App\Domain\Treatments\Models\TreatmentProgressUpdate;
+use App\Domain\Treatments\Support\OpinionGivers;
 use App\Domain\Users\Enums\Role;
 use App\Domain\Users\Models\User;
+use App\Domain\Workflow\Exceptions\WorkflowBlockedException;
 use App\Http\Inertia\Translations;
 use App\Http\Presenters\Present;
 use App\Http\Presenters\RowPresenter;
+use App\Http\Requests\Treatments\AcceptanceOpinionRequest;
 use App\Http\Requests\Treatments\TreatmentRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
-// FR-RT-01..07: rencana mitigasi dan risk acceptance.
+// FR-RT-01..09: rencana mitigasi dan risk acceptance.
 class TreatmentController extends Controller
 {
     private const array TRANSLATIONS = ['treatments', 'workflow', 'master-data'];
@@ -95,6 +102,11 @@ class TreatmentController extends Controller
             'due_date' => '',
             'budget' => '',
             'expected_output' => '',
+            'valid_until' => '',
+            'options_considered' => '',
+            // Diisi awal dari penilaian dan KRI risiko agar tidak diketik ulang; tetap dapat diubah.
+            'ongoing_controls' => (string) $risk->latestAssessment()?->controls->pluck('name')->implode("\n"),
+            'monitored_kris' => $risk->kris()->with('kri')->get()->pluck('kri.name')->implode("\n"),
         ]);
     }
 
@@ -110,7 +122,7 @@ class TreatmentController extends Controller
         Gate::authorize('view', $treatment);
         $user = $this->actor($request);
 
-        $treatment->load(['risk.owner', 'pic', 'creator', 'progressUpdates.creator', 'extensions']);
+        $treatment->load(['risk.owner', 'pic', 'creator', 'progressUpdates.creator', 'extensions', 'opinions.user']);
         $isPlan = $treatment->response->requiresActionPlan();
         $monitoring = $treatment->progressStatus();
 
@@ -134,6 +146,12 @@ class TreatmentController extends Controller
                 'dueDate' => Present::date($treatment->due_date),
                 'budget' => $treatment->budget !== null ? Number::format((float) $treatment->budget, locale: 'id') : null,
                 'expectedOutput' => $treatment->expected_output,
+                'validUntil' => Present::date($treatment->valid_until),
+                'expired' => $treatment->isExpiredAcceptance(),
+                'optionsConsidered' => $treatment->options_considered,
+                'ongoingControls' => $treatment->ongoing_controls,
+                'monitoredKris' => $treatment->monitored_kris,
+                'residual' => $isPlan ? null : $treatment->residualSummary(),
                 'progress' => $treatment->progress,
                 'completedAt' => Present::date($treatment->completed_at),
                 'creator' => $treatment->creator->name,
@@ -141,7 +159,19 @@ class TreatmentController extends Controller
                 'status' => Present::status($treatment->status),
                 'monitoring' => $monitoring !== null ? Present::status($monitoring) : null,
             ],
-            'risk' => ['code' => $treatment->risk->code, 'title' => $treatment->risk->title, 'href' => route('risks.show', $treatment->risk)],
+            'risk' => ['code' => $treatment->risk->code, 'title' => $treatment->risk->title, 'href' => $user->can('view', $treatment->risk) ? route('risks.show', $treatment->risk) : null],
+            'opinion' => $isPlan || ! $needsDireksi ? null : [
+                'awaiting' => $treatment->awaitsOpinion(),
+                'givers' => $treatment->awaitsOpinion() ? OpinionGivers::for($treatment)->pluck('name')->all() : [],
+                'entries' => $treatment->opinions->sortByDesc('id')->values()->map(fn (RiskAcceptanceOpinion $opinion): array => [
+                    'id' => $opinion->id,
+                    'text' => $opinion->opinion,
+                    'user' => $opinion->user->name,
+                    'capacity' => $opinion->capacity->label(),
+                    'at' => Present::dateTime($opinion->created_at),
+                    'current' => $opinion->id === $treatment->opinion_id,
+                ])->all(),
+            ],
             'progressUpdates' => $treatment->progressUpdates->sortByDesc('id')->values()->map(fn (TreatmentProgressUpdate $update): array => [
                 'id' => $update->id,
                 'href' => route('treatments.progress.show', $update),
@@ -165,6 +195,7 @@ class TreatmentController extends Controller
                 'delete' => $user->can('delete', $treatment),
                 'addProgress' => $isPlan && $user->can('addProgress', $treatment),
                 'requestExtension' => $isPlan && $user->can('requestExtension', $treatment),
+                'giveOpinion' => $user->can('giveOpinion', $treatment),
             ],
             'urls' => [
                 'index' => route('treatments.index'),
@@ -172,7 +203,33 @@ class TreatmentController extends Controller
                 'destroy' => route('treatments.destroy', $treatment),
                 'storeProgress' => route('treatments.progress.store', $treatment),
                 'storeExtension' => route('treatments.extensions.store', $treatment),
+                'storeOpinion' => route('treatments.opinion.store', $treatment),
+                'pdf' => $isPlan ? null : route('treatments.pdf', $treatment),
             ],
+        ]);
+    }
+
+    // FR-RT-08.
+    public function storeOpinion(AcceptanceOpinionRequest $request, RiskTreatment $treatment, GiveAcceptanceOpinionAction $giveOpinion): RedirectResponse
+    {
+        try {
+            $giveOpinion->execute($treatment, $this->actor($request), $request->validated('opinion'));
+        } catch (WorkflowBlockedException $exception) {
+            return back()->with('error', $exception->userMessage());
+        }
+
+        return back()->with('status', __('treatments.flash.opinion_given'));
+    }
+
+    // FR-RT-09.
+    public function pdf(RiskTreatment $treatment, RenderAcceptancePdfAction $renderPdf): HttpResponse
+    {
+        Gate::authorize('view', $treatment);
+        abort_if($treatment->response->requiresActionPlan(), 404);
+
+        return response($renderPdf->execute($treatment), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="berita-acara-penerimaan-'.Str::slug($treatment->risk->code).'.pdf"',
         ]);
     }
 
@@ -192,6 +249,10 @@ class TreatmentController extends Controller
                 default => $treatment->budget,
             },
             'expected_output' => (string) $treatment->expected_output,
+            'valid_until' => (string) $treatment->valid_until?->toDateString(),
+            'options_considered' => (string) $treatment->options_considered,
+            'ongoing_controls' => (string) $treatment->ongoing_controls,
+            'monitored_kris' => (string) $treatment->monitored_kris,
         ]);
     }
 
@@ -224,6 +285,8 @@ class TreatmentController extends Controller
             'values' => $values,
             'needsDireksi' => $risk->latestAssessment()?->exceedsAppetite() ?? false,
             'acceptValue' => TreatmentResponse::Accept->value,
+            'acceptanceAllowed' => $risk->acceptanceAllowed(),
+            'acceptanceMaxDate' => RiskTreatment::today()->addDays(RiskTreatment::ACCEPTANCE_MAX_DAYS)->toDateString(),
             'options' => [
                 'responses' => Present::options(TreatmentResponse::cases()),
                 'pics' => RiskTreatment::picCandidatesFor($risk)->map(fn (User $pic): array => ['value' => (string) $pic->id, 'label' => $pic->name])->values()->all(),

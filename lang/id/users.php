@@ -23,6 +23,7 @@ return [
         'direksi' => 'Direksi',
         'dewan-pengawas' => 'Dewan Pengawas',
         'spi' => 'SPI',
+        'ketua-tim-mr' => 'Ketua Tim MR',
     ],
 
     'fields' => [

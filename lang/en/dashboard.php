@@ -13,6 +13,8 @@ return [
         'period' => 'Period',
         'unit' => 'Work unit',
         'category' => 'Category',
+        'process_area' => 'Process area',
+        'all_process_areas' => 'All process areas',
         'all_units' => 'All units',
         'all_categories' => 'All categories',
         'no_period' => 'No periods yet',
@@ -34,11 +36,13 @@ return [
         'title' => 'Risk heat map',
         'inherent' => 'Inherent',
         'residual' => 'Residual',
+        'target' => 'Target',
+        'previous_matrix' => 'This period was assessed with an earlier matrix. Its scores are not comparable with periods that use the active matrix.',
         'matrix' => 'Matrix: :name',
         'no_matrix' => 'No active matrix yet.',
         'caption' => 'Rows: likelihood, columns: impact. Numbers are risk counts.',
         'cell' => 'Score :score (:level): :count risks',
-        'other_matrix' => ':count assessment uses another matrix and is not shown.|:count assessments use another matrix and are not shown.',
+        'other_matrix' => ':count assessment uses another matrix and is left out of the maps, levels and ranking.|:count assessments use another matrix and are left out of the maps, levels and ranking.',
     ],
 
     'top' => [
@@ -63,6 +67,11 @@ return [
         'above_note' => ':count above appetite',
     ],
 
+    'process_areas' => [
+        'title' => 'Risks by process area',
+        'unset' => 'Not set',
+    ],
+
     'mitigation' => [
         'title' => 'Treatment status by unit',
         'empty' => 'No approved treatment plans yet.',
@@ -83,6 +92,13 @@ return [
         ],
     ],
 
+    'kri_trend' => [
+        'title' => 'KRI trend',
+        'note' => 'KRI count per signal, last 12 months. Not affected by the period filter.',
+        'aria' => 'KRI count per signal each month',
+        'empty' => 'No KRI values in the last 12 months.',
+    ],
+
     'loss' => [
         'title' => 'Incident loss trend',
         'aria' => 'Net incident loss per month',
@@ -90,7 +106,7 @@ return [
         'count' => 'Incidents',
         'series' => 'Net loss',
         'count_note' => ':count incident|:count incidents',
-        'note' => 'By occurrence date, incidents with Approved or Closed status. Not affected by the period filter.',
+        'note' => 'By occurrence date, incidents with Approved or Closed status. Not affected by the period filter; the process area filter only counts incidents linked to a risk.',
     ],
 
     'accounts' => [

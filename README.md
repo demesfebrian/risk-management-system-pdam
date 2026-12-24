@@ -57,6 +57,24 @@ Notifikasi in-app tersimpan langsung; email notifikasi dikirim oleh `queue:work`
 Untuk monitoring, arahkan pemeriksa ke `GET /health`: status `ok` atau `degraded` (queue macet atau scheduler mati) menjawab HTTP 200, sedangkan status `down` (basis data, cache, atau penyimpanan gagal) menjawab 503. `php artisan rms:health` menampilkan hasil yang sama di terminal. `/up` bawaan Laravel hanya memeriksa bahwa aplikasi menyala.
 
 
+## Matriks dan taksonomi BPKP
+
+Instalasi baru berisi 12 kategori BPKP dan sembilan area proses, dengan matriks 5x5 hasil perkalian. Untuk memakai matriks BPKP, yang besarannya diatur per sel:
+
+```bash
+php artisan rms:install-bpkp-matrix --activate
+```
+
+Pada instalasi lama yang masih memakai kategori sebelumnya, buat backup lalu pindahkan risikonya:
+
+```bash
+php artisan rms:install-bpkp-taxonomy                      # kategori lama dinonaktifkan, tidak dihapus
+php artisan rms:migrate-risk-taxonomy --sheet=periksa.xlsx # mode uji, menulis lembar untuk diperiksa pemilik risiko
+php artisan rms:migrate-risk-taxonomy --decisions=periksa.xlsx --by=<username> --execute
+```
+
+Tanpa `--execute` perintah hanya melaporkan. Pemindahan dibatalkan dengan `--undo=<nomor>`. Risiko aktif yang belum dinilai dengan matriks aktif ditandai "Perlu dinilai ulang".
+
 ## Backup dan pemulihan
 
 `php artisan rms:backup` dijalankan scheduler setiap hari pukul 02:00 (atur `RMS_BACKUP_TIME`) dan membuat arsip zip berisi dump MySQL serta file privat (lampiran, logo, foto). Setiap Minggu arsip disalin sebagai salinan mingguan. Arsip harian disimpan 30 hari dan mingguan 1 tahun (NFR-07). Server perlu `mysqldump` dan `mysql` pada PATH, atau isi `RMS_MYSQLDUMP_BINARY` dan `RMS_MYSQL_BINARY`.
@@ -78,7 +96,7 @@ Untuk demo atau pengembangan, isi database kosong dengan data contoh generik PDA
 ```bash
 php artisan migrate:fresh --seed
 php artisan db:seed --class="Database\Seeders\Demo\DemoDataSeeder"
-```r
+```
 
 Seeder menolak berjalan di produksi dan dilewati bila data contoh sudah ada. Akun contoh berpassword acak yang tidak ditampilkan; Super Admin dapat mengatur ulang password akun tertentu dari menu Pengguna bila ingin masuk sebagai peran itu. Seluruh nama dan angka adalah rekaan.
 

@@ -14,9 +14,9 @@ class ActivateRiskMatrixAction
 {
     public function execute(RiskMatrix $matrix): void
     {
-        // Appetite/tolerance di atas skor maksimum matriks baru tidak akan pernah terlampaui, sehingga BR-03 tak berlaku.
+        // Selera di atas skor maksimum matriks baru tidak akan pernah terlampaui, sehingga BR-03 tak berlaku.
         $conflicting = RiskCategory::query()
-            ->where(fn ($query) => $query->where('appetite', '>', $matrix->maxScore())->orWhere('tolerance', '>', $matrix->maxScore()))
+            ->where('appetite', '>', $matrix->maxScore())
             ->pluck('name')
             ->all();
 

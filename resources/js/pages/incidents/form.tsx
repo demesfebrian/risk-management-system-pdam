@@ -15,6 +15,10 @@ type Values = {
     title: string;
     description: string;
     cause: string;
+    location: string;
+    immediate_action: string;
+    disruption_hours: string;
+    affected_customers: string;
     org_unit_id: string;
     incident_type_id: string;
     risk_category_id: string;
@@ -60,7 +64,7 @@ export default function IncidentForm({ incident, values, options, urls }: Props)
         }
     };
 
-    const text = (key: 'title' | 'description' | 'cause') => (event: { target: { value: string } }) => form.setData(key, event.target.value);
+    const text = (key: 'title' | 'description' | 'cause' | 'location' | 'immediate_action' | 'disruption_hours' | 'affected_customers') => (event: { target: { value: string } }) => form.setData(key, event.target.value);
     const amountFields = ['potential_loss', 'actual_loss', 'recovery_amount'] as const;
 
     return (
@@ -115,11 +119,28 @@ export default function IncidentForm({ incident, values, options, urls }: Props)
                                     {(aria) => <Input {...aria} type="date" value={form.data.discovered_at} onChange={(event) => form.setData('discovered_at', event.target.value)} />}
                                 </Field>
                             </div>
-                            <Field id="incident-description" label={t('incidents.fields.description')} required error={form.errors.description} className="md:col-span-2">
+                            <Field id="incident-location" label={t('incidents.fields.location')} help={t('incidents.help.location')} error={form.errors.location} className="md:col-span-2">
+                                {(aria) => <Input {...aria} autoComplete="off" value={form.data.location} onChange={text('location')} />}
+                            </Field>
+                            <Field id="incident-description" label={t('incidents.fields.description')} required help={t('incidents.help.description')} error={form.errors.description} className="md:col-span-2">
                                 {(aria) => <Textarea {...aria} rows={4} value={form.data.description} onChange={text('description')} />}
                             </Field>
                             <Field id="incident-cause" label={t('incidents.fields.cause')} required error={form.errors.cause} className="md:col-span-2">
                                 {(aria) => <Textarea {...aria} rows={3} value={form.data.cause} onChange={text('cause')} />}
+                            </Field>
+                            <Field id="incident-immediate-action" label={t('incidents.fields.immediate_action')} help={t('incidents.help.immediate_action')} error={form.errors.immediate_action} className="md:col-span-2">
+                                {(aria) => <Textarea {...aria} rows={3} value={form.data.immediate_action} onChange={text('immediate_action')} />}
+                            </Field>
+                        </div>
+                    </FormSection>
+
+                    <FormSection title={t('incidents.sections.disruption')} description={t('incidents.help.disruption')}>
+                        <div className="grid gap-4 md:grid-cols-3">
+                            <Field id="incident-disruption-hours" label={t('incidents.fields.disruption_hours')} error={form.errors.disruption_hours}>
+                                {(aria) => <Input {...aria} inputMode="decimal" autoComplete="off" className="text-right tabular-nums" value={form.data.disruption_hours} onChange={text('disruption_hours')} />}
+                            </Field>
+                            <Field id="incident-affected-customers" label={t('incidents.fields.affected_customers')} error={form.errors.affected_customers}>
+                                {(aria) => <Input {...aria} inputMode="numeric" autoComplete="off" className="text-right tabular-nums" value={form.data.affected_customers} onChange={text('affected_customers')} />}
                             </Field>
                         </div>
                     </FormSection>

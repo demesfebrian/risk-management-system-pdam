@@ -7,6 +7,7 @@ namespace App\Domain\Risks\Actions;
 use App\Domain\Risks\Enums\RiskImportColumn;
 use App\Domain\Risks\Exceptions\InvalidRiskImportFileException;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
@@ -61,13 +62,26 @@ class ReadRiskImportFileAction
             }
 
             $reader->setLoadSheetsOnly([$sheetName]);
-            $sheet = $reader->load($path)->getSheetByNameOrThrow($sheetName);
+            $spreadsheet = $reader->load($path);
         } catch (InvalidRiskImportFileException $e) {
             throw $e;
         } catch (Throwable) {
             throw new InvalidRiskImportFileException(__('risks.import.errors.unreadable'));
         }
 
+        try {
+            return $this->rows($spreadsheet->getSheetByNameOrThrow($sheetName));
+        } finally {
+            // Sel dan lembar saling merujuk, jadi memorinya tidak lepas sendiri di worker yang berjalan lama.
+            $spreadsheet->disconnectWorksheets();
+        }
+    }
+
+    /**
+     * @return list<array{row: int, values: array<string, string>}>
+     */
+    private function rows(Worksheet $sheet): array
+    {
         $this->ensureHeader($sheet);
 
         $rows = [];
@@ -98,13 +112,29 @@ class ReadRiskImportFileAction
 
     private function ensureHeader(Worksheet $sheet): void
     {
-        foreach (RiskImportColumn::cases() as $column) {
-            $header = $this->normalize($this->cellValue($sheet->getCell($column->letter().'1'), $column));
+        if ($this->headerMatches($sheet, RiskImportColumn::cases())) {
+            return;
+        }
 
-            if ($header !== $this->normalize($column->label())) {
-                throw new InvalidRiskImportFileException(__('risks.import.errors.wrong_template'));
+        throw new InvalidRiskImportFileException($this->headerMatches($sheet, RiskImportColumn::legacyLayout())
+            ? __('risks.import.errors.old_template')
+            : __('risks.import.errors.wrong_template'));
+    }
+
+    /**
+     * @param  list<RiskImportColumn>  $columns
+     */
+    private function headerMatches(Worksheet $sheet, array $columns): bool
+    {
+        foreach ($columns as $index => $column) {
+            $cell = $sheet->getCell(Coordinate::stringFromColumnIndex($index + 1).'1');
+
+            if ($this->normalize($this->cellValue($cell, $column)) !== $this->normalize($column->label())) {
+                return false;
             }
         }
+
+        return true;
     }
 
     private function cellValue(Cell $cell, RiskImportColumn $column): string

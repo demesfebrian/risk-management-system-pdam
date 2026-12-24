@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { LayoutDashboard } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts';
 import { HeatMap, type MatrixData } from '@/components/dashboard/heat-map';
 import { TableDetails } from '@/components/dashboard/table-details';
@@ -7,7 +8,7 @@ import { ScoreBadge, type Score } from '@/components/score-badge';
 import { StatusBadge, statusBadgeClass, type Tone } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslation } from '@/hooks/use-translation';
@@ -16,31 +17,37 @@ import AppLayout from '@/layouts/app-layout';
 type Option = { value: string; label: string; depth?: number };
 type Link = { count: number; href: string; label: string };
 
+type CountRow = { name: string; count: number; above: number; aboveNote: string; href: string | null };
+
 type DashboardData = {
     periodName: string | null;
     assessedCount: number;
     otherMatrixCount: number;
+    previousMatrix: boolean;
     tiles: { label: string; value: string; note: string | null; href: string | null }[];
     matrix: MatrixData | null;
     inherentCells: Record<string, number>;
     residualCells: Record<string, number>;
+    targetCells: Record<string, number>;
     levels: { name: string; color: string; count: number }[];
-    categories: { name: string; count: number; above: number; aboveNote: string; href: string }[];
+    categories: CountRow[];
+    processAreas: CountRow[];
     topRisks: { id: number; code: string; title: string; unit: string; href: string; aboveAppetite: boolean; inherent: Score | null; residual: Score | null }[];
     progressLabels: Record<'on_track' | 'at_risk' | 'overdue', string>;
     mitigation: { unitId: number; unit: string; counts: Record<'on_track' | 'at_risk' | 'overdue', Link> }[];
     kriCounts: { status: string; label: string; count: number; tone: Tone; href: string | null }[];
     redKris: { id: number; name: string; riskCode: string; value: string; period: string | null; href: string }[];
+    kriTrend: { month: string; monthLong: string; green: number; yellow: number; red: number; noThreshold: number }[];
     kriNameLabel: string;
     lossTrend: { month: string; monthLong: string; count: number; countNote: string; netLoss: number; netLossLabel: string }[] | null;
-    labels: Record<'code' | 'title' | 'unit' | 'category' | 'likelihood' | 'impact', string>;
+    labels: Record<'code' | 'title' | 'unit' | 'category' | 'processArea' | 'likelihood' | 'impact', string>;
 };
 
 type Props = {
     data: DashboardData | null;
     accounts: { counts: Record<'active' | 'locked' | 'inactive' | 'password_expired', number>; url: string } | null;
-    filters?: { period: string; unit: string; category: string };
-    options?: { periods: Option[]; units: Option[]; categories: Option[] };
+    filters?: { period: string; unit: string; category: string; process_area: string };
+    options?: { periods: Option[]; units: Option[]; categories: Option[]; processAreas: Option[] };
     dashboardUrl?: string;
 };
 
@@ -126,6 +133,8 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                         options={options.units} allLabel={t('dashboard.filters.all_units')} />
                     <FilterSelect id="dashboard-category" label={t('dashboard.filters.category')} value={filters.category || ALL} onChange={(value) => applyFilter('category', value)}
                         options={options.categories} allLabel={t('dashboard.filters.all_categories')} />
+                    <FilterSelect id="dashboard-process-area" label={t('dashboard.filters.process_area')} value={filters.process_area || ALL} onChange={(value) => applyFilter('process_area', value)}
+                        options={options.processAreas} allLabel={t('dashboard.filters.all_process_areas')} />
                     <Button variant="ghost" onClick={() => router.get(dashboardUrl, {}, { preserveScroll: true, replace: true })}>
                         {t('dashboard.reset')}
                     </Button>
@@ -166,14 +175,14 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                         empty
                     ) : (
                         <>
-                            <div className="grid gap-6 lg:grid-cols-2">
-                                {(['inherent', 'residual'] as const).map((type) => (
+                            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                                {(['inherent', 'residual', 'target'] as const).map((type) => (
                                     <div key={type}>
                                         <h3 className="mb-2 text-sm font-medium">{t(`dashboard.heat_map.${type}`)}</h3>
                                         <HeatMap
                                             id={`heat-${type}`}
                                             matrix={data.matrix as MatrixData}
-                                            counts={type === 'inherent' ? data.inherentCells : data.residualCells}
+                                            counts={{ inherent: data.inherentCells, residual: data.residualCells, target: data.targetCells }[type]}
                                             caption={t('dashboard.heat_map.caption')}
                                             likelihoodLabel={data.labels.likelihood}
                                             impactLabel={data.labels.impact}
@@ -182,6 +191,7 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                                     </div>
                                 ))}
                             </div>
+                            {data.previousMatrix && <p className="mt-4 text-sm text-muted-foreground">{t('dashboard.heat_map.previous_matrix')}</p>}
                             {data.otherMatrixCount > 0 && (
                                 <p className="mt-4 text-sm text-muted-foreground">{choice('dashboard.heat_map.other_matrix', data.otherMatrixCount)}</p>
                             )}
@@ -191,7 +201,7 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
             </Card>
 
             <div className="grid gap-6 lg:grid-cols-12">
-                <Card className="lg:col-span-7">
+                <Card className="min-w-0 lg:col-span-7">
                     <CardHeader>
                         <CardTitle>{t('dashboard.top.title')}</CardTitle>
                     </CardHeader>
@@ -203,9 +213,7 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead className="pl-6">#</TableHead>
-                                        <TableHead>{data.labels.code}</TableHead>
                                         <TableHead>{data.labels.title}</TableHead>
-                                        <TableHead>{data.labels.unit}</TableHead>
                                         <TableHead className="text-right">{t('dashboard.top.inherent')}</TableHead>
                                         <TableHead className="pr-6 text-right">{t('dashboard.top.residual')}</TableHead>
                                     </TableRow>
@@ -214,16 +222,15 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                                     {data.topRisks.map((risk, index) => (
                                         <TableRow key={risk.id}>
                                             <TableCell className="pl-6 text-muted-foreground tabular-nums">{index + 1}</TableCell>
-                                            <TableCell className="font-medium tabular-nums">
-                                                <a href={risk.href} className="hover:underline">
-                                                    {risk.code}
+                                            <TableCell className="whitespace-normal">
+                                                <a href={risk.href} className="line-clamp-2 font-medium hover:underline">
+                                                    {risk.title}
                                                 </a>
-                                            </TableCell>
-                                            <TableCell className="max-w-72 whitespace-normal">
-                                                <span className="line-clamp-2">{risk.title}</span>
+                                                <span className="block text-xs text-muted-foreground">
+                                                    <span className="tabular-nums">{risk.code}</span> · {risk.unit}
+                                                </span>
                                                 {risk.aboveAppetite && <StatusBadge tone="danger" className="mt-1">{t('dashboard.top.above_appetite')}</StatusBadge>}
                                             </TableCell>
-                                            <TableCell className="text-sm">{risk.unit}</TableCell>
                                             <TableCell className="text-right">{risk.inherent && <ScoreBadge score={risk.inherent} />}</TableCell>
                                             <TableCell className="pr-6 text-right">{risk.residual && <ScoreBadge score={risk.residual} />}</TableCell>
                                         </TableRow>
@@ -279,73 +286,10 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                     </CardContent>
                 </Card>
 
-                <Card className="lg:col-span-6">
-                    <CardHeader>
-                        <CardTitle>{t('dashboard.categories.title')}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {data.categories.length === 0 ? (
-                            empty
-                        ) : (
-                            <>
-                                <ChartContainer
-                                    config={{ count: { label: t('dashboard.categories.series'), color: 'var(--chart-2)' } } satisfies ChartConfig}
-                                    className="w-full"
-                                    style={{ height: `${Math.max(12, data.categories.length * 2.4 + 3)}rem` }}
-                                    role="img"
-                                    aria-label={t('dashboard.categories.aria')}
-                                >
-                                    <BarChart data={data.categories} layout="vertical" accessibilityLayer margin={{ left: 8 }}>
-                                        <CartesianGrid horizontal={false} />
-                                        <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
-                                        <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={140} />
-                                        <ChartTooltip
-                                            cursor={false}
-                                            content={<ChartTooltipContent labelFormatter={(label, payload) => `${label} · ${payload?.[0]?.payload?.aboveNote ?? ''}`} />}
-                                        />
-                                        <Bar
-                                            dataKey="count"
-                                            fill="var(--color-count)"
-                                            radius={[0, 4, 4, 0]}
-                                            maxBarSize={28}
-                                            className="cursor-pointer"
-                                            onClick={(entry) => {
-                                                const href = (entry as { payload?: { href?: string } }).payload?.href;
-                                                if (href) window.location.assign(href);
-                                            }}
-                                        />
-                                    </BarChart>
-                                </ChartContainer>
-                                <TableDetails summary={t('dashboard.show_table')}>
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>{data.labels.category}</TableHead>
-                                                <TableHead className="text-right">{t('dashboard.categories.series')}</TableHead>
-                                                <TableHead className="text-right">{t('dashboard.categories.above')}</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {data.categories.map((category) => (
-                                                <TableRow key={category.href}>
-                                                    <TableCell>
-                                                        <a href={category.href} className="font-medium hover:underline">
-                                                            {category.name}
-                                                        </a>
-                                                    </TableCell>
-                                                    <TableCell className="text-right tabular-nums">{category.count}</TableCell>
-                                                    <TableCell className="text-right tabular-nums">{category.above}</TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </TableDetails>
-                            </>
-                        )}
-                    </CardContent>
-                </Card>
+                <CountCard title={t('dashboard.categories.title')} aria={t('dashboard.categories.aria')} nameLabel={data.labels.category} rows={data.categories} empty={empty} />
+                <CountCard title={t('dashboard.process_areas.title')} aria={t('dashboard.process_areas.title')} nameLabel={data.labels.processArea} rows={data.processAreas} empty={empty} />
 
-                <Card className="lg:col-span-6">
+                <Card className="min-w-0 lg:col-span-6">
                     <CardHeader>
                         <CardTitle>{t('dashboard.mitigation.title')}</CardTitle>
                     </CardHeader>
@@ -390,7 +334,7 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                     </CardContent>
                 </Card>
 
-                <Card className="lg:col-span-5">
+                <Card className="min-w-0 lg:col-span-6">
                     <CardHeader>
                         <CardTitle>{t('dashboard.kri.title')}</CardTitle>
                     </CardHeader>
@@ -441,8 +385,10 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                     </CardContent>
                 </Card>
 
+                <KriTrendCard rows={data.kriTrend} />
+
                 {data.lossTrend && (
-                    <Card className="lg:col-span-7">
+                    <Card className="min-w-0 lg:col-span-6">
                         <CardHeader>
                             <CardTitle>{t('dashboard.loss.title')}</CardTitle>
                             <CardDescription>{t('dashboard.loss.note')}</CardDescription>
@@ -490,6 +436,146 @@ function RiskDashboard({ data, filters, options, dashboardUrl }: Required<Pick<P
                 )}
             </div>
         </div>
+    );
+}
+
+function CountCard({ title, aria, nameLabel, rows, empty }: { title: string; aria: string; nameLabel: string; rows: CountRow[]; empty: ReactNode }) {
+    const { t } = useTranslation();
+
+    return (
+        <Card className="min-w-0 lg:col-span-6">
+            <CardHeader>
+                <CardTitle>{title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                {rows.length === 0 ? (
+                    empty
+                ) : (
+                    <>
+                        <ChartContainer
+                            config={{ count: { label: t('dashboard.categories.series'), color: 'var(--chart-2)' } } satisfies ChartConfig}
+                            className="w-full"
+                            style={{ height: `${Math.max(12, rows.length * 2.4 + 3)}rem` }}
+                            role="img"
+                            aria-label={aria}
+                        >
+                            <BarChart data={rows} layout="vertical" accessibilityLayer margin={{ left: 8 }}>
+                                <CartesianGrid horizontal={false} />
+                                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                                <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={140} />
+                                <ChartTooltip cursor={false} content={<ChartTooltipContent labelFormatter={(label, payload) => `${label} · ${payload?.[0]?.payload?.aboveNote ?? ''}`} />} />
+                                <Bar
+                                    dataKey="count"
+                                    fill="var(--color-count)"
+                                    radius={[0, 4, 4, 0]}
+                                    maxBarSize={28}
+                                    className="cursor-pointer"
+                                    onClick={(entry) => {
+                                        const href = (entry as { payload?: { href?: string | null } }).payload?.href;
+                                        if (href) window.location.assign(href);
+                                    }}
+                                />
+                            </BarChart>
+                        </ChartContainer>
+                        <TableDetails summary={t('dashboard.show_table')}>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{nameLabel}</TableHead>
+                                        <TableHead className="text-right">{t('dashboard.categories.series')}</TableHead>
+                                        <TableHead className="text-right">{t('dashboard.categories.above')}</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {rows.map((row) => (
+                                        <TableRow key={row.name}>
+                                            <TableCell className="whitespace-normal">
+                                                {row.href ? (
+                                                    <a href={row.href} className="font-medium hover:underline">
+                                                        {row.name}
+                                                    </a>
+                                                ) : (
+                                                    row.name
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">{row.count}</TableCell>
+                                            <TableCell className="text-right tabular-nums">{row.above}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </TableDetails>
+                    </>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
+// Warna status KRI selalu disertai legenda dan tabel, sehingga tidak hanya dibedakan oleh warna.
+function KriTrendCard({ rows }: { rows: DashboardData['kriTrend'] }) {
+    const { t } = useTranslation();
+    const series = [
+        { key: 'green', label: t('dashboard.kri.status.green'), color: 'var(--success)' },
+        { key: 'yellow', label: t('dashboard.kri.status.yellow'), color: 'var(--chart-4)' },
+        { key: 'red', label: t('dashboard.kri.status.red'), color: 'var(--destructive)' },
+        { key: 'noThreshold', label: t('dashboard.kri.status.no_threshold'), color: 'var(--muted-foreground)' },
+    ] as const;
+    const config = Object.fromEntries(series.map(({ key, label, color }) => [key, { label, color }])) satisfies ChartConfig;
+
+    return (
+        <Card className="min-w-0 lg:col-span-6">
+            <CardHeader>
+                <CardTitle>{t('dashboard.kri_trend.title')}</CardTitle>
+                <CardDescription>{t('dashboard.kri_trend.note')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                {rows.every((row) => series.every(({ key }) => row[key] === 0)) ? (
+                    <p className="text-sm text-muted-foreground">{t('dashboard.kri_trend.empty')}</p>
+                ) : (
+                    <>
+                        <ChartContainer config={config} className="h-[220px] w-full" role="img" aria-label={t('dashboard.kri_trend.aria')}>
+                            <BarChart data={rows} accessibilityLayer>
+                                <CartesianGrid vertical={false} />
+                                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} interval={1} />
+                                <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} />
+                                <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+                                <ChartLegend itemSorter={null} content={<ChartLegendContent />} />
+                                {series.map(({ key }) => (
+                                    <Bar key={key} dataKey={key} stackId="kri" fill={`var(--color-${key})`} stroke="var(--card)" strokeWidth={1} maxBarSize={36} />
+                                ))}
+                            </BarChart>
+                        </ChartContainer>
+                        <TableDetails summary={t('dashboard.show_table')}>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{t('dashboard.loss.month')}</TableHead>
+                                        {series.map(({ key, label }) => (
+                                            <TableHead key={key} className="text-right">
+                                                {label}
+                                            </TableHead>
+                                        ))}
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {rows.map((row) => (
+                                        <TableRow key={row.monthLong}>
+                                            <TableCell>{row.monthLong}</TableCell>
+                                            {series.map(({ key }) => (
+                                                <TableCell key={key} className="text-right tabular-nums">
+                                                    {row[key]}
+                                                </TableCell>
+                                            ))}
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </TableDetails>
+                    </>
+                )}
+            </CardContent>
+        </Card>
     );
 }
 

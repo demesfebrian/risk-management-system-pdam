@@ -30,6 +30,12 @@ return [
         'corrective' => 'Korektif',
     ],
 
+    'design' => [
+        'A' => 'A - Ada',
+        'T' => 'T - Tidak ada',
+        'unset' => 'Desain belum diisi',
+    ],
+
     'effectiveness' => [
         'effective' => 'Efektif',
         'partially_effective' => 'Kurang Efektif',
@@ -52,6 +58,7 @@ return [
         'residual_increase_reason' => 'Alasan residual lebih tinggi dari inheren',
         'control_name' => 'Nama kontrol',
         'control_type' => 'Jenis kontrol',
+        'control_design' => 'Desain',
         'effectiveness' => 'Efektivitas',
         'control_description' => 'Keterangan kontrol (opsional)',
         'with_target' => 'Tetapkan risk target setelah mitigasi',
@@ -60,6 +67,7 @@ return [
     ],
 
     'help' => [
+        'design_unset' => 'Pilih A bila pengendalian sudah ada dan berjalan, T bila belum ada. Desain T mengunci efektivitas menjadi Tidak Efektif.',
         'period' => 'Hanya periode terbuka yang belum memiliki penilaian untuk risiko ini.',
         'inherent' => 'Tingkat risiko sebelum memperhitungkan kontrol yang ada.',
         'controls' => 'Kontrol yang sudah berjalan beserta efektivitasnya; menjadi dasar penilaian residual.',
@@ -92,6 +100,9 @@ return [
     ],
 
     'errors' => [
+        'design_missing_effective' => 'Pengendalian dengan desain T (tidak ada) hanya boleh berefektivitas Tidak Efektif.',
+        'mitigation_required' => 'Risiko ini tidak boleh diterima (kategori atau menyangkut kesehatan masyarakat), sehingga wajib memiliki rencana mitigasi berapa pun besarannya (BR-03).',
+        'mitigation_approval_required' => 'Risiko ini tidak boleh diterima, sehingga rencana mitigasinya harus disetujui dulu sebelum penilaian ini disetujui (BR-03).',
         'residual_increase' => 'Isi alasan karena skor residual lebih tinggi dari inheren.',
         'already_assessed' => 'Risiko ini sudah dinilai pada periode tersebut.',
         'period_closed' => 'Periode :name sudah ditutup.',

@@ -24,10 +24,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ?int $parent_id
  * @property ?int $appetite
  * @property ?int $tolerance
+ * @property ?string $tolerance_description
+ * @property bool $allows_acceptance
  * @property bool $is_active
  * @property-read ?RiskCategory $parent
  */
-#[Fillable(['code', 'name', 'description', 'parent_id', 'appetite', 'tolerance', 'is_active'])]
+#[Fillable(['code', 'name', 'description', 'parent_id', 'appetite', 'tolerance', 'tolerance_description', 'allows_acceptance', 'is_active'])]
 #[UseFactory(RiskCategoryFactory::class)]
 #[UsePolicy(RiskCategoryPolicy::class)]
 class RiskCategory extends Model
@@ -41,6 +43,7 @@ class RiskCategory extends Model
         return [
             'appetite' => 'integer',
             'tolerance' => 'integer',
+            'allows_acceptance' => 'boolean',
             'is_active' => 'boolean',
         ];
     }
@@ -87,8 +90,13 @@ class RiskCategory extends Model
         return $this->isTopLevel() ? $this->appetite : $this->parent?->appetite;
     }
 
-    public function effectiveTolerance(): ?int
+    public function effectiveAllowsAcceptance(): bool
     {
-        return $this->isTopLevel() ? $this->tolerance : $this->parent?->tolerance;
+        return $this->isTopLevel() ? $this->allows_acceptance : ($this->parent === null || $this->parent->allows_acceptance);
+    }
+
+    public function effectiveToleranceDescription(): ?string
+    {
+        return $this->isTopLevel() ? $this->tolerance_description : $this->parent?->tolerance_description;
     }
 }

@@ -6,6 +6,7 @@ use App\Domain\Audit\Enums\AuditEvent;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\MasterData\Enums\OrgUnitLevel;
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\Risks\Actions\CreateRiskAction;
 use App\Domain\Risks\Actions\DeleteRiskAction;
@@ -27,6 +28,7 @@ beforeEach(function () {
     $this->subUnit = OrgUnit::factory()->create(['code' => 'DST-1', 'name' => 'Sub Bagian Jaringan', 'parent_id' => $this->unit->id, 'level' => OrgUnitLevel::SubBagian]);
     $this->otherUnit = OrgUnit::factory()->create(['code' => 'KEU', 'name' => 'Bagian Keuangan']);
     $this->category = RiskCategory::factory()->create(['code' => 'DS', 'name' => 'Distribusi']);
+    $this->area = ProcessArea::factory()->create(['name' => 'Distribusi']);
 
     $this->officer = userWithRole(Role::RiskOfficer);
     $this->officer->orgUnits()->attach($this->unit);
@@ -44,7 +46,9 @@ function riskData(int $unitId, int $categoryId, int $ownerId, array $overrides =
         'objective' => null,
         'ownerId' => $ownerId,
         'identifiedAt' => CarbonImmutable::parse('2027-02-10'),
+        'processAreaId' => ProcessArea::query()->value('id'),
         'causes' => ['Pipa berumur'],
+        'causeTypes' => ['C'],
         'impacts' => ['Kehilangan air'],
     ], $overrides));
 }
@@ -64,10 +68,12 @@ function riskPayload(object $test, array $overrides = []): array
         'description' => '',
         'org_unit_id' => (string) $test->unit->id,
         'risk_category_id' => (string) $test->category->id,
+        'process_area_id' => (string) $test->area->id,
         'objective' => '',
         'owner_id' => (string) $test->owner->id,
         'identified_at' => '2027-02-10',
         'causes' => ['A'],
+        'cause_types' => ['C'],
         'impacts' => ['B'],
     ], $overrides);
 }
@@ -122,6 +128,7 @@ it('creates a draft risk with causes, impacts and a generated code (FR-RR-01, FR
     $this->actingAs($this->officer)->post(route('risks.store'), riskPayload($this, [
         'objective' => 'NRW di bawah 25%',
         'causes' => ['Pipa berumur', '  ', 'Tekanan berlebih'],
+        'cause_types' => ['C', '', 'UC'],
         'impacts' => ['Kehilangan air'],
     ]))->assertSessionHasNoErrors()->assertRedirect();
 
@@ -131,8 +138,34 @@ it('creates a draft risk with causes, impacts and a generated code (FR-RR-01, FR
         ->and($risk->created_by)->toBe($this->officer->id)
         ->and($risk->owner_id)->toBe($this->owner->id)
         ->and($risk->objective)->toBe('NRW di bawah 25%')
+        ->and($risk->process_area_id)->toBe($this->area->id)
         ->and($risk->causes->pluck('description')->all())->toBe(['Pipa berumur', 'Tekanan berlebih'])
+        ->and($risk->causes->pluck('controllability')->all())->toBe(['C', 'UC'])
         ->and($risk->impacts->pluck('description')->all())->toBe(['Kehilangan air']);
+});
+
+it('requires a process area and a C or UC mark on every cause (Buku Pedoman v8)', function () {
+    $post = fn (array $overrides) => $this->actingAs($this->officer)->post(route('risks.store'), riskPayload($this, $overrides));
+
+    $post(['process_area_id' => ''])->assertSessionHasErrors('process_area_id');
+    $post(['process_area_id' => '9999'])->assertSessionHasErrors('process_area_id');
+    $post(['cause_types' => ['']])->assertSessionHasErrors('cause_types.0');
+    $post(['cause_types' => ['X']])->assertSessionHasErrors('cause_types.0');
+
+    $inactive = ProcessArea::factory()->create(['is_active' => false]);
+    $post(['process_area_id' => (string) $inactive->id])->assertSessionHasErrors('process_area_id');
+
+    expect(Risk::count())->toBe(0);
+});
+
+it('keeps an inactive process area selectable on the risk that already uses it', function () {
+    $risk = createRiskFor($this);
+    $this->area->update(['is_active' => false]);
+
+    $this->actingAs($this->officer)->put(route('risks.update', $risk), riskPayload($this))->assertSessionHasNoErrors();
+
+    $this->actingAs($this->officer)->get(route('risks.edit', $risk))
+        ->assertInertia(fn (Assert $page) => $page->where('values.process_area_id', (string) $this->area->id)->has('options.processAreas', 1)->where('values.cause_types', ['C']));
 });
 
 it('numbers codes per unit per identification year', function () {

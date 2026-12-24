@@ -18,7 +18,7 @@ import AppLayout from '@/layouts/app-layout';
 import type { AttachmentsData, StatusValue, WorkflowData } from '@/types';
 
 type Props = {
-    update: { id: number; progress: number; note: string; creator: string; createdAt: string; status: StatusValue };
+    update: { id: number; progress: number; note: string; realization: string | null; obstacles: string | null; followUp: string | null; creator: string; createdAt: string; status: StatusValue };
     treatment: { label: string; href: string };
     risk: { code: string; href: string };
     attachments: AttachmentsData;
@@ -31,7 +31,7 @@ type Props = {
 export default function ProgressUpdateShow({ update, treatment, risk, attachments, workflow, can, urls }: Props) {
     const { t } = useTranslation();
     const title = t('treatments.progress.title_for', { progress: update.progress });
-    const form = useForm({ progress: String(update.progress), note: update.note });
+    const form = useForm({ progress: String(update.progress), note: update.note, realization: update.realization ?? '', obstacles: update.obstacles ?? '', follow_up: update.followUp ?? '' });
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -60,7 +60,7 @@ export default function ProgressUpdateShow({ update, treatment, risk, attachment
             </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-12">
-                <div className="grid content-start gap-6 lg:col-span-7">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-7">
                     <SectionCard title={t('treatments.progress.title')}>
                         {can.update ? (
                             <form onSubmit={submit} noValidate className="grid gap-4 p-6">
@@ -71,6 +71,13 @@ export default function ProgressUpdateShow({ update, treatment, risk, attachment
                                     <Field id="progress-note" label={t('treatments.fields.note')} required error={form.errors.note} className="sm:col-span-2">
                                         {(aria) => <Textarea {...aria} rows={3} value={form.data.note} onChange={(event) => form.setData('note', event.target.value)} />}
                                     </Field>
+                                </div>
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    {(['realization', 'obstacles', 'follow_up'] as const).map((name) => (
+                                        <Field key={name} id={`progress-${name}`} label={t(`treatments.fields.${name}`)} error={form.errors[name]}>
+                                            {(aria) => <Textarea {...aria} rows={3} maxLength={2000} value={form.data[name]} onChange={(event) => form.setData(name, event.target.value)} />}
+                                        </Field>
+                                    ))}
                                 </div>
                                 <div>
                                     <Button type="submit" variant="outline" disabled={form.processing}>
@@ -85,6 +92,9 @@ export default function ProgressUpdateShow({ update, treatment, risk, attachment
                                     items={[
                                         { label: t('treatments.fields.progress'), value: <span className="tabular-nums">{update.progress}%</span> },
                                         { label: t('treatments.fields.note'), value: update.note },
+                                        { label: t('treatments.fields.realization'), value: update.realization ?? '–' },
+                                        { label: t('treatments.fields.obstacles'), value: update.obstacles ?? '–' },
+                                        { label: t('treatments.fields.follow_up'), value: update.followUp ?? '–' },
                                         {
                                             label: t('treatments.fields.created_by'),
                                             value: (
@@ -102,7 +112,7 @@ export default function ProgressUpdateShow({ update, treatment, risk, attachment
                     <AttachmentsCard attachments={attachments} />
                 </div>
 
-                <div className="grid content-start gap-6 lg:col-span-5">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-5">
                     <WorkflowPanel workflow={workflow} />
                 </div>
             </div>

@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Risks\Actions;
 
+use App\Domain\Assessments\Enums\AssessmentStatus;
+use App\Domain\Assessments\Models\RiskAssessment;
+use App\Domain\Assessments\Models\RiskControl;
 use App\Domain\Risks\Data\RiskFilters;
 use App\Domain\Risks\Models\Risk;
+use App\Domain\Risks\Models\RiskCause;
 use App\Domain\Users\Models\User;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
@@ -43,6 +48,13 @@ class ExportRiskRegisterAction
             __('risks.fields.created_by'),
             __('risks.fields.sop_code'),
             __('risks.fields.sop_reference'),
+            __('risks.fields.process_area'),
+            __('risks.import.columns.cause_types'),
+            __('risks.import.columns.public_health'),
+            __('risks.import.columns.controls'),
+            __('risks.import.columns.control_designs'),
+            __('risks.import.columns.control_effectiveness'),
+            __('risks.export.controls_period'),
         ];
         $sheet->fromArray($headers, null, 'A1');
         $lastColumn = Coordinate::stringFromColumnIndex(count($headers));
@@ -51,7 +63,7 @@ class ExportRiskRegisterAction
         Risk::query()
             ->visibleTo($user)
             ->filtered($filters)
-            ->with(['orgUnit', 'category.parent', 'owner', 'creator', 'causes', 'impacts'])
+            ->with(['orgUnit', 'category.parent', 'owner', 'creator', 'causes', 'impacts', 'processArea', 'contextObjective', 'assessments' => fn (HasMany $query) => $query->where('status', '!=', AssessmentStatus::Rejected)->with(['period', 'controls'])])
             ->orderByDesc('identified_at')
             ->orderByDesc('id')
             ->lazy(200)
@@ -66,7 +78,7 @@ class ExportRiskRegisterAction
                 $this->text($sheet, 'E'.$row, $risk->orgUnit->code.' · '.$risk->orgUnit->name);
                 $this->text($sheet, 'F'.$row, $parent ? $parent->code.' · '.$parent->name : $risk->category->code.' · '.$risk->category->name);
                 $this->text($sheet, 'G'.$row, $parent ? $risk->category->code.' · '.$risk->category->name : null);
-                $this->text($sheet, 'H'.$row, $risk->objective);
+                $this->text($sheet, 'H'.$row, $risk->objectiveText());
                 $this->text($sheet, 'I'.$row, $risk->causes->pluck('description')->implode("\n"));
                 $this->text($sheet, 'J'.$row, $risk->impacts->pluck('description')->implode("\n"));
                 $sheet->setCellValue(self::DATE_COLUMN.$row, Date::PHPToExcel($risk->identified_at));
@@ -75,6 +87,18 @@ class ExportRiskRegisterAction
                 $this->text($sheet, 'N'.$row, $risk->creator->name);
                 $this->text($sheet, 'O'.$row, $risk->sop_code);
                 $this->text($sheet, 'P'.$row, $risk->sop_reference);
+                $this->text($sheet, 'Q'.$row, $risk->processArea?->name);
+                $this->text($sheet, 'R'.$row, $risk->causes->map(fn (RiskCause $cause): string => $cause->controllability ?? '-')->implode("\n"));
+                $this->text($sheet, 'S'.$row, $risk->public_health ? __('reports.yes') : __('reports.no'));
+
+                /** @var ?RiskAssessment $latest */
+                $latest = $risk->assessments->sortBy(fn (RiskAssessment $assessment): string => $assessment->period->start_date->toDateString())->last();
+                if ($latest !== null && $latest->controls->isNotEmpty()) {
+                    $this->text($sheet, 'T'.$row, $latest->controls->pluck('name')->implode("\n"));
+                    $this->text($sheet, 'U'.$row, $latest->controls->map(fn (RiskControl $control): string => $control->design->value ?? '-')->implode("\n"));
+                    $this->text($sheet, 'V'.$row, $latest->controls->map(fn (RiskControl $control): string => $control->effectiveness->label())->implode("\n"));
+                    $this->text($sheet, 'W'.$row, $latest->period->name);
+                }
             });
 
         $sheet->getStyle('A1:'.$lastColumn.'1')->getFont()->setBold(true);
@@ -84,8 +108,9 @@ class ExportRiskRegisterAction
             ->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_DATE_DDMMYYYY);
         $sheet->getStyle('A1:'.$lastColumn.$row)->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
         $sheet->getStyle('C2:J'.max($row, 2))->getAlignment()->setWrapText(true);
+        $sheet->getStyle('R2:V'.max($row, 2))->getAlignment()->setWrapText(true);
 
-        foreach (['A' => 5, 'B' => 18, 'C' => 40, 'D' => 40, 'E' => 28, 'F' => 28, 'G' => 32, 'H' => 30, 'I' => 40, 'J' => 40, 'K' => 14, 'L' => 24, 'M' => 12, 'N' => 24, 'O' => 16, 'P' => 18] as $column => $width) {
+        foreach (['A' => 5, 'B' => 18, 'C' => 40, 'D' => 40, 'E' => 28, 'F' => 28, 'G' => 32, 'H' => 30, 'I' => 40, 'J' => 40, 'K' => 14, 'L' => 24, 'M' => 12, 'N' => 24, 'O' => 16, 'P' => 18, 'Q' => 26, 'R' => 14, 'S' => 18, 'T' => 50, 'U' => 16, 'V' => 22, 'W' => 22] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
 

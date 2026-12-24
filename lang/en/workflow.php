@@ -52,6 +52,7 @@ return [
         'title' => 'Inbox',
         'subtitle' => 'Records waiting for your action.',
         'awaiting' => 'Awaiting your approval',
+        'opinions' => 'Awaiting your opinion',
         'returned' => 'Returned for correction',
         'empty' => 'Nothing is waiting for your action.',
         'type' => 'Type',
@@ -59,6 +60,7 @@ return [
         'unit' => 'Work unit',
         'since' => 'Since',
         'types' => [
+            'risk_context' => 'Risk Context',
             'risk' => 'Risk',
             'risk_assessment' => 'Assessment',
             'risk_treatment' => 'Treatment plan',

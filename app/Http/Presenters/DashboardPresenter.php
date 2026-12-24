@@ -10,6 +10,7 @@ use App\Domain\Incidents\Models\Incident;
 use App\Domain\Incidents\Support\Rupiah;
 use App\Domain\Kri\Models\RiskKri;
 use App\Domain\Kri\Support\KriNumber;
+use App\Domain\MasterData\Models\RiskMatrix;
 use App\Domain\Reports\Data\DashboardData;
 use App\Domain\Users\Models\User;
 
@@ -23,9 +24,13 @@ final class DashboardPresenter
     /** @var array<string, string> */
     private array $unitParam;
 
-    public function __construct(private readonly User $user, string $unit)
+    /** @var array<string, string> */
+    private array $areaParam;
+
+    public function __construct(private readonly User $user, string $unit, string $processArea = '')
     {
         $this->unitParam = $unit !== '' ? ['unit' => $unit] : [];
+        $this->areaParam = $processArea !== '' ? ['process_area' => $processArea] : [];
     }
 
     /**
@@ -39,6 +44,7 @@ final class DashboardPresenter
             'periodName' => $data->period?->name,
             'assessedCount' => $data->assessedCount,
             'otherMatrixCount' => $data->otherMatrixCount,
+            'previousMatrix' => $data->matrix !== null && ! $data->matrix->is_active && RiskMatrix::query()->where('is_active', true)->exists(),
             'tiles' => [
                 ['label' => __('dashboard.tiles.assessed'), 'value' => (string) $data->assessedCount, 'note' => $data->period?->name, 'href' => null],
                 ['label' => __('dashboard.tiles.above_appetite'), 'value' => (string) $data->aboveAppetiteCount, 'note' => __('dashboard.tiles.above_appetite_note'), 'href' => null],
@@ -49,14 +55,23 @@ final class DashboardPresenter
             'matrix' => $data->matrix !== null ? Present::matrix($data->matrix) : null,
             'inherentCells' => (object) $data->inherentCells,
             'residualCells' => (object) $data->residualCells,
+            'targetCells' => (object) $data->targetCells,
             'levels' => $data->levels,
             'categories' => array_map(fn (array $row): array => [
                 'name' => $row['category']->name,
                 'count' => $row['count'],
                 'above' => $row['above'],
                 'aboveNote' => trans_choice('dashboard.categories.above_note', $row['above'], ['count' => $row['above']]),
-                'href' => route('risks.index', ['category' => $row['category']->id, 'status' => 'approved', ...$this->unitParam]),
+                'href' => route('risks.index', ['category' => $row['category']->id, 'status' => 'approved', ...$this->unitParam, ...$this->areaParam]),
             ], $data->categories),
+            'processAreas' => array_map(fn (array $row): array => [
+                'id' => $row['area']->id ?? 0,
+                'name' => $row['area']->name ?? __('dashboard.process_areas.unset'),
+                'count' => $row['count'],
+                'above' => $row['above'],
+                'aboveNote' => __('dashboard.categories.above_note', ['count' => $row['above']]),
+                'href' => $row['area'] !== null ? route('risks.index', ['process_area' => $row['area']->id, 'status' => 'approved', ...$this->unitParam]) : null,
+            ], $data->processAreas),
             'topRisks' => $data->topRisks->map(fn (RiskAssessment $assessment): array => [
                 'id' => $assessment->id,
                 'code' => $assessment->risk->code,
@@ -94,6 +109,14 @@ final class DashboardPresenter
                 'period' => $riskKri->latestValue !== null ? $riskKri->kri->frequency->periodLabel($riskKri->latestValue->period_start) : null,
                 'href' => route('kri.show', $riskKri),
             ])->values()->all(),
+            'kriTrend' => array_map(fn (array $row): array => [
+                'month' => $row['month']->locale(app()->getLocale())->translatedFormat('M y'),
+                'monthLong' => $row['month']->locale(app()->getLocale())->translatedFormat('F Y'),
+                'green' => $row['green'],
+                'yellow' => $row['yellow'],
+                'red' => $row['red'],
+                'noThreshold' => $row['no_threshold'],
+            ], $data->kriTrend),
             'kriNameLabel' => __('kri.fields.name'),
             'lossTrend' => $canSeeIncidents ? array_map(fn (array $row): array => [
                 'month' => $row['month']->locale(app()->getLocale())->translatedFormat('M y'),
@@ -108,6 +131,7 @@ final class DashboardPresenter
                 'title' => __('risks.fields.title'),
                 'unit' => __('risks.fields.unit'),
                 'category' => __('risks.fields.category'),
+                'processArea' => __('risks.fields.process_area'),
                 'likelihood' => __('master-data.matrix.axis.likelihood'),
                 'impact' => __('master-data.matrix.axis.impact'),
             ],

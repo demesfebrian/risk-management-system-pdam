@@ -15,7 +15,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-// FR-LE-01, FR-LE-02, FR-LE-04.
+// FR-LE-01, FR-LE-02, FR-LE-04, FR-LE-07.
 class IncidentRequest extends FormRequest
 {
     private const array AMOUNTS = ['potential_loss', 'actual_loss', 'recovery_amount'];
@@ -25,6 +25,18 @@ class IncidentRequest extends FormRequest
         $incident = $this->incident();
 
         return $incident !== null ? $this->actor()->can('update', $incident) : $this->actor()->can('create', Incident::class);
+    }
+
+    // Jam gangguan boleh ditulis dengan koma desimal dan jumlah pelanggan dengan titik ribuan, seperti isian nominal.
+    protected function prepareForValidation(): void
+    {
+        $hours = $this->input('disruption_hours');
+        $customers = $this->input('affected_customers');
+
+        $this->merge([
+            'disruption_hours' => is_string($hours) ? str_replace(',', '.', trim($hours)) : $hours,
+            'affected_customers' => is_string($customers) && preg_match('/^\d{1,3}(\.\d{3})+$/', trim($customers)) === 1 ? str_replace('.', '', trim($customers)) : $customers,
+        ]);
     }
 
     /**
@@ -40,6 +52,10 @@ class IncidentRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],
             'cause' => ['required', 'string', 'max:2000'],
+            'location' => ['nullable', 'string', 'max:255'],
+            'immediate_action' => ['nullable', 'string', 'max:2000'],
+            'disruption_hours' => ['nullable', 'numeric', 'min:0', 'max:99999', 'decimal:0,2'],
+            'affected_customers' => ['nullable', 'integer', 'min:0', 'max:99999999'],
             'org_unit_id' => ['required', 'integer', Rule::in(IncidentFormOptions::unitIds($this->actor(), $incident))],
             'incident_type_id' => ['required', 'integer', Rule::in(IncidentFormOptions::types($incident)->pluck('id')->all())],
             'risk_category_id' => ['required', 'integer', Rule::in(IncidentFormOptions::categoryIds($incident))],
@@ -85,6 +101,10 @@ class IncidentRequest extends FormRequest
             'title' => __('incidents.fields.title'),
             'description' => __('incidents.fields.description'),
             'cause' => __('incidents.fields.cause'),
+            'location' => __('incidents.fields.location'),
+            'immediate_action' => __('incidents.fields.immediate_action'),
+            'disruption_hours' => __('incidents.fields.disruption_hours'),
+            'affected_customers' => __('incidents.fields.affected_customers'),
             'org_unit_id' => __('incidents.fields.unit'),
             'incident_type_id' => __('incidents.fields.type'),
             'risk_category_id' => __('incidents.fields.category'),
@@ -113,6 +133,10 @@ class IncidentRequest extends FormRequest
             actualLoss: (string) Rupiah::parse((string) ($validated['actual_loss'] ?? '')),
             recoveryAmount: (string) Rupiah::parse((string) ($validated['recovery_amount'] ?? '')),
             verifierId: (int) $validated['verifier_id'],
+            location: filled($validated['location'] ?? null) ? trim($validated['location']) : null,
+            immediateAction: filled($validated['immediate_action'] ?? null) ? trim($validated['immediate_action']) : null,
+            disruptionHours: filled($validated['disruption_hours'] ?? null) ? number_format((float) $validated['disruption_hours'], 2, '.', '') : null,
+            affectedCustomers: filled($validated['affected_customers'] ?? null) ? (int) $validated['affected_customers'] : null,
         );
     }
 

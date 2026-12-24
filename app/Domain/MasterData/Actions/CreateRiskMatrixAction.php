@@ -30,13 +30,20 @@ class CreateRiskMatrixAction
                 }
             }
 
-            $matrix->levels()->createMany(DefaultRiskMatrixTemplate::levels($matrix->maxScore()));
+            // Isi awal sel adalah perkalian; Risk Admin dapat mengubah tiap sel sesudahnya.
+            for ($likelihood = 1; $likelihood <= $likelihoodSize; $likelihood++) {
+                for ($impact = 1; $impact <= $impactSize; $impact++) {
+                    $matrix->cells()->create(['likelihood' => $likelihood, 'impact' => $impact, 'score' => $likelihood * $impact]);
+                }
+            }
+
+            $matrix->levels()->createMany(DefaultRiskMatrixTemplate::levels($likelihoodSize * $impactSize));
 
             if ($activate) {
                 app(ActivateRiskMatrixAction::class)->execute($matrix);
             }
 
-            return $matrix->load(['scales', 'levels']);
+            return $matrix->load(['scales', 'levels', 'cells']);
         });
     }
 }

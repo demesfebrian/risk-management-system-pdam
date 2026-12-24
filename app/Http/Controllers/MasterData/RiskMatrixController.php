@@ -8,6 +8,7 @@ use App\Domain\MasterData\Actions\ActivateRiskMatrixAction;
 use App\Domain\MasterData\Actions\CreateRiskMatrixAction;
 use App\Domain\MasterData\Actions\DeleteRiskMatrixAction;
 use App\Domain\MasterData\Actions\UpdateRiskMatrixAction;
+use App\Domain\MasterData\Data\BpkpRiskMatrixTemplate;
 use App\Domain\MasterData\Enums\MatrixAxis;
 use App\Domain\MasterData\Exceptions\AppetiteExceedsMatrixException;
 use App\Domain\MasterData\Exceptions\MasterDataInUseException;
@@ -38,7 +39,7 @@ class RiskMatrixController extends Controller
 
         $matrices = RiskMatrix::query()->orderByDesc('is_active')->orderBy('name')->get();
         $matrix = $matrices->firstWhere('id', $request->integer('matrix')) ?? $matrices->first();
-        $matrix?->load(['scales', 'levels']);
+        $matrix?->load(['scales', 'levels', 'cells', 'categoryCriteria']);
 
         return Inertia::render('master-data/matrix', [
             'pageTranslations' => Translations::groups(['master-data']),
@@ -61,6 +62,11 @@ class RiskMatrixController extends Controller
                 'isActive' => $matrix->is_active,
                 'maxScore' => $matrix->maxScore(),
                 'heatMap' => Present::matrix($matrix),
+                'cells' => $matrix->cells->groupBy('likelihood')->map(fn ($row) => $row->sortBy('impact')->pluck('score')->values()->all())->values()->all(),
+                'categoryCriteria' => $matrix->categoryCriteria->groupBy('category_code')->map(fn ($rows, $code) => [
+                    'code' => $code,
+                    'impacts' => $rows->sortBy('impact')->pluck('description')->values()->all(),
+                ])->sortBy(fn (array $row): int|false => array_search($row['code'], array_keys(BpkpRiskMatrixTemplate::CATEGORY_CRITERIA), true))->values()->all(),
                 'levels' => $matrix->levels->map(fn (RiskLevel $level): array => [
                     'name' => $level->name,
                     'minScore' => $level->min_score,
@@ -105,7 +111,7 @@ class RiskMatrixController extends Controller
 
     public function update(UpdateRiskMatrixRequest $request, RiskMatrix $matrix, UpdateRiskMatrixAction $updateMatrix): RedirectResponse
     {
-        $updateMatrix->execute($matrix, trim($request->string('name')->toString()), $request->likelihood(), $request->impact(), $request->levels());
+        $updateMatrix->execute($matrix, trim($request->string('name')->toString()), $request->likelihood(), $request->impact(), $request->levels(), $request->cells());
 
         return back()->with('status', __('master-data.matrix.flash.updated'));
     }

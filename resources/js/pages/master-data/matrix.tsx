@@ -1,6 +1,6 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { Database, Plus } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { Fragment, type FormEvent, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { Field } from '@/components/form-field';
 import { EmptyState } from '@/components/list-filters';
@@ -37,6 +37,8 @@ type MatrixDetail = {
     isActive: boolean;
     maxScore: number;
     heatMap: MatrixData;
+    cells: number[][];
+    categoryCriteria: { code: string; impacts: string[] }[];
     levels: Level[];
     likelihood: Scale[];
     impact: Scale[];
@@ -53,7 +55,7 @@ type Props = {
     urls: { store: string };
 };
 
-// FR-MD-03, BR-01: matriks risiko; skor = kemungkinan × dampak, level dari rentang skor matriks aktif.
+// FR-MD-03, BR-01: matriks risiko; besaran dari nilai sel, level dari rentang besaran matriks aktif.
 export default function Matrix({ matrices, matrix, axisLabels, limits, can, urls }: Props) {
     const { t } = useTranslation();
     const [creating, setCreating] = useState(false);
@@ -184,6 +186,7 @@ export default function Matrix({ matrices, matrix, axisLabels, limits, can, urls
                         <>
                             <ScaleTable title={t('master-data.matrix.scale_title', { axis: axisLabels.likelihood })} scales={matrix.likelihood} />
                             <ScaleTable title={t('master-data.matrix.scale_title', { axis: axisLabels.impact })} scales={matrix.impact} financial />
+                            {matrix.categoryCriteria.length > 0 && <CategoryCriteriaTable rows={matrix.categoryCriteria} impacts={matrix.impact} />}
                         </>
                     )}
                 </div>
@@ -223,13 +226,47 @@ function ScaleTable({ title, scales, financial = false }: { title: string; scale
     );
 }
 
-type LevelInput = { name: string; min_score: string; max_score: string; color: string };
+function CategoryCriteriaTable({ rows, impacts }: { rows: { code: string; impacts: string[] }[]; impacts: Scale[] }) {
+    const { t } = useTranslation();
+
+    return (
+        <SectionCard title={t('master-data.matrix.category_criteria_title')}>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className="w-20">{t('master-data.categories.fields.code')}</TableHead>
+                        {impacts.map((scale) => (
+                            <TableHead key={scale.value}>
+                                {scale.value} {scale.label}
+                            </TableHead>
+                        ))}
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {rows.map((row) => (
+                        <TableRow key={row.code}>
+                            <TableCell className="font-medium">{row.code}</TableCell>
+                            {row.impacts.map((text, index) => (
+                                <TableCell key={index} className="text-sm whitespace-normal">
+                                    {text}
+                                </TableCell>
+                            ))}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </SectionCard>
+    );
+}
+
+type LevelInput ={ name: string; min_score: string; max_score: string; color: string };
 type ScaleInput = { label: string; description: string; financial_criteria?: string };
 
 function MatrixForm({ matrix, axisLabels, maxLevels, onClose }: { matrix: MatrixDetail; axisLabels: Props['axisLabels']; maxLevels: number; onClose: () => void }) {
     const { t } = useTranslation();
-    const form = useForm<{ name: string; levels: LevelInput[]; likelihood: ScaleInput[]; impact: ScaleInput[] }>({
+    const form = useForm<{ name: string; cells: string[][]; levels: LevelInput[]; likelihood: ScaleInput[]; impact: ScaleInput[] }>({
         name: matrix.name,
+        cells: matrix.cells.map((row) => row.map(String)),
         levels: matrix.levels.map((level) => ({ name: level.name, min_score: String(level.minScore), max_score: String(level.maxScore), color: level.color })),
         likelihood: matrix.likelihood.map((scale) => ({ label: scale.label, description: scale.description ?? '' })),
         impact: matrix.impact.map((scale) => ({ label: scale.label, description: scale.description ?? '', financial_criteria: scale.financialCriteria ?? '' })),
@@ -261,6 +298,52 @@ function MatrixForm({ matrix, axisLabels, maxLevels, onClose }: { matrix: Matrix
                     <Field id="matrix-name" label={t('master-data.matrix.fields.name')} required error={form.errors.name}>
                         {(aria) => <Input {...aria} value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} />}
                     </Field>
+
+                    <fieldset className="grid gap-3">
+                        <legend className="mb-1 font-medium">{t('master-data.matrix.cells_title')}</legend>
+                        <p className="text-sm text-muted-foreground">{t('master-data.matrix.help.cells')}</p>
+                        {(form.errors as Record<string, string | undefined>).cells && (
+                            <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                                {(form.errors as Record<string, string | undefined>).cells}
+                            </p>
+                        )}
+                        <div className="grid gap-2" style={{ gridTemplateColumns: `minmax(7rem,auto) repeat(${matrix.impact.length}, minmax(3.5rem, 1fr))` }}>
+                            <div />
+                            {matrix.impact.map((scale) => (
+                                <div key={scale.value} className="text-center text-xs font-medium">
+                                    {scale.value} {scale.label}
+                                </div>
+                            ))}
+                            {form.data.cells
+                                .map((row, rowIndex) => ({ row, rowIndex }))
+                                .reverse()
+                                .map(({ row, rowIndex }) => (
+                                    <Fragment key={rowIndex}>
+                                        <div className="self-center text-xs font-medium">
+                                            {rowIndex + 1} {matrix.likelihood[rowIndex]?.label}
+                                        </div>
+                                        {row.map((value, columnIndex) => (
+                                            <Input
+                                                key={columnIndex}
+                                                type="number"
+                                                min={1}
+                                                inputMode="numeric"
+                                                className="text-center tabular-nums"
+                                                aria-label={t('master-data.matrix.cell_label', { likelihood: rowIndex + 1, impact: columnIndex + 1 })}
+                                                aria-invalid={errors[`cells.${rowIndex}.${columnIndex}`] ? true : undefined}
+                                                value={value}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'cells',
+                                                        form.data.cells.map((cellRow, r) => (r === rowIndex ? cellRow.map((cell, c) => (c === columnIndex ? event.target.value : cell)) : cellRow)),
+                                                    )
+                                                }
+                                            />
+                                        ))}
+                                    </Fragment>
+                                ))}
+                        </div>
+                    </fieldset>
 
                     <fieldset className="grid gap-3">
                         <legend className="mb-1 font-medium">{t('master-data.matrix.levels_title')}</legend>

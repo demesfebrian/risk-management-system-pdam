@@ -27,7 +27,7 @@ it('restricts the identity page by role', function (Role $role, int $status) {
     $response = $this->actingAs(userWithRole($role))->get(route('master-data.branding'))->assertStatus($status);
 
     if ($status === 200) {
-        $response->assertInertia(fn (Assert $page) => $page->component('master-data/branding')->has('masterDataTabs', 10));
+        $response->assertInertia(fn (Assert $page) => $page->component('master-data/branding')->has('masterDataTabs', 12));
     }
 })->with([
     'Risk Admin' => [Role::RiskAdmin, 200],

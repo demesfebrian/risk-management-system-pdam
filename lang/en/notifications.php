@@ -71,6 +71,20 @@ return [
         'overdue_body' => 'Mitigation plan ":title" passed its :date deadline :days days ago. Verified progress :progress%. Update the progress or request a deadline extension.',
     ],
 
+    'acceptance_opinion' => [
+        'title' => 'Risk acceptance :risk awaits your opinion',
+        'body' => 'The acceptance of risk :risk has been approved by the Risk Owner. Give your opinion before the Board of Directors decides.',
+        'unassigned_title' => 'No one can give an opinion on risk acceptance :risk',
+        'unassigned_body' => 'The acceptance of risk :risk awaits the opinion of the Risk Management Team, but no one is entitled to give it. Appoint an alternate member under Master Data, Risk Management Team.',
+    ],
+
+    'acceptance_expiry' => [
+        'due_title' => 'Risk acceptance :risk expires soon',
+        'due_body' => 'The acceptance of risk :risk is valid until :date (:days days left). Review the risk, then submit a new acceptance or prepare a treatment plan.',
+        'expired_title' => 'Risk acceptance :risk has expired',
+        'expired_body' => 'The acceptance of risk :risk ended on :date, :days days ago, and no longer covers the gap above risk appetite. Submit a new acceptance or prepare a treatment plan.',
+    ],
+
     'incident_escalated' => [
         'title' => 'Incident escalation :code: loss :loss',
         'body' => 'Incident :code ":title" at :unit recorded an actual loss of :loss, reaching the escalation threshold of :threshold. Report status: :status.',
@@ -78,6 +92,7 @@ return [
 
     'command' => [
         'treatments' => 'Mitigation reminders sent to :count recipients.',
+        'acceptances' => 'Risk acceptance expiry reminders sent to :count recipients.',
         'kri' => 'KRI value reminders sent to :count recipients.',
         'escalated' => 'Approval escalations sent to :count recipients.',
         'scheduled_reports' => 'Scheduled reports requested for :count schedules.',

@@ -45,6 +45,10 @@ type Props = {
         discoveredAt: string;
         description: string;
         cause: string;
+        location: string | null;
+        immediateAction: string | null;
+        disruptionHours: string | null;
+        affectedCustomers: string | null;
         risk: { code: string; title: string; href: string | null } | null;
         creator: string;
         createdAt: string;
@@ -117,7 +121,7 @@ export default function IncidentShow({ incident, actions, picCandidates, attachm
             </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-12">
-                <div className="grid content-start gap-6 lg:col-span-7">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-7">
                     <SectionCard title={t('incidents.sections.event')}>
                         <CardContent className="py-4">
                             <DetailList
@@ -140,8 +144,12 @@ export default function IncidentShow({ incident, actions, picCandidates, attachm
                                     },
                                     { label: t('incidents.fields.occurred_at'), value: <span className="tabular-nums">{incident.occurredAt}</span> },
                                     { label: t('incidents.fields.discovered_at'), value: <span className="tabular-nums">{incident.discoveredAt}</span> },
+                                    { label: t('incidents.fields.location'), value: incident.location ?? '–' },
                                     { label: t('incidents.fields.description'), value: multiline(incident.description) },
                                     { label: t('incidents.fields.cause'), value: multiline(incident.cause) },
+                                    { label: t('incidents.fields.immediate_action'), value: incident.immediateAction ? multiline(incident.immediateAction) : '–' },
+                                    { label: t('incidents.fields.disruption_hours'), value: <span className="tabular-nums">{incident.disruptionHours ?? '–'}</span> },
+                                    { label: t('incidents.fields.affected_customers'), value: <span className="tabular-nums">{incident.affectedCustomers ?? '–'}</span> },
                                     {
                                         label: t('incidents.fields.risk'),
                                         value: incident.risk ? (
@@ -262,7 +270,7 @@ export default function IncidentShow({ incident, actions, picCandidates, attachm
                     </SectionCard>
                 </div>
 
-                <div className="grid content-start gap-6 lg:col-span-5">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-5">
                     <WorkflowPanel workflow={workflow} />
                     {can.close && <CloseForm url={urls.close} />}
                     <AttachmentsCard attachments={attachments} />

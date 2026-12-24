@@ -22,6 +22,10 @@ final readonly class IncidentData
         public string $actualLoss,
         public string $recoveryAmount,
         public int $verifierId,
+        public ?string $location = null,
+        public ?string $immediateAction = null,
+        public ?string $disruptionHours = null,
+        public ?int $affectedCustomers = null,
     ) {
     }
 
@@ -44,6 +48,10 @@ final readonly class IncidentData
             'actual_loss' => $this->actualLoss,
             'recovery_amount' => $this->recoveryAmount,
             'verifier_id' => $this->verifierId,
+            'location' => $this->location,
+            'immediate_action' => $this->immediateAction,
+            'disruption_hours' => $this->disruptionHours,
+            'affected_customers' => $this->affectedCustomers,
         ];
     }
 

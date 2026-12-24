@@ -52,6 +52,7 @@ return [
         'title' => 'Kotak Tugas',
         'subtitle' => 'Data yang menunggu tindakan Anda.',
         'awaiting' => 'Menunggu persetujuan Anda',
+        'opinions' => 'Menunggu pendapat Anda',
         'returned' => 'Dikembalikan untuk diperbaiki',
         'empty' => 'Tidak ada data yang menunggu tindakan Anda.',
         'type' => 'Jenis',
@@ -59,6 +60,7 @@ return [
         'unit' => 'Unit kerja',
         'since' => 'Sejak',
         'types' => [
+            'risk_context' => 'Konteks Risiko',
             'risk' => 'Risiko',
             'risk_assessment' => 'Penilaian',
             'risk_treatment' => 'Rencana mitigasi',

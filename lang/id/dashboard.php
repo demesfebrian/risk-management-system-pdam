@@ -13,6 +13,8 @@ return [
         'period' => 'Periode',
         'unit' => 'Unit kerja',
         'category' => 'Kategori',
+        'process_area' => 'Area proses',
+        'all_process_areas' => 'Semua area proses',
         'all_units' => 'Semua unit',
         'all_categories' => 'Semua kategori',
         'no_period' => 'Belum ada periode',
@@ -34,11 +36,13 @@ return [
         'title' => 'Peta risiko',
         'inherent' => 'Inheren',
         'residual' => 'Residual',
+        'target' => 'Target',
+        'previous_matrix' => 'Periode ini dinilai dengan matriks sebelumnya. Besarannya tidak sebanding dengan periode yang memakai matriks aktif.',
         'matrix' => 'Matriks: :name',
         'no_matrix' => 'Belum ada matriks aktif.',
         'caption' => 'Baris: kemungkinan, kolom: dampak. Angka adalah jumlah risiko.',
         'cell' => 'Skor :score (:level): :count risiko',
-        'other_matrix' => ':count penilaian memakai matriks lain dan tidak ditampilkan.',
+        'other_matrix' => ':count penilaian memakai matriks lain dan tidak dihitung dalam peta, sebaran level, dan peringkat.',
     ],
 
     'top' => [
@@ -63,6 +67,11 @@ return [
         'above_note' => ':count di atas appetite',
     ],
 
+    'process_areas' => [
+        'title' => 'Risiko per area proses',
+        'unset' => 'Belum diisi',
+    ],
+
     'mitigation' => [
         'title' => 'Status mitigasi per unit',
         'empty' => 'Belum ada rencana mitigasi yang disetujui.',
@@ -83,6 +92,13 @@ return [
         ],
     ],
 
+    'kri_trend' => [
+        'title' => 'Tren KRI',
+        'note' => 'Jumlah KRI per warna, 12 bulan terakhir. Tidak terpengaruh filter periode.',
+        'aria' => 'Jumlah KRI per warna tiap bulan',
+        'empty' => 'Belum ada nilai KRI dalam 12 bulan terakhir.',
+    ],
+
     'loss' => [
         'title' => 'Tren kerugian insiden',
         'aria' => 'Kerugian bersih insiden per bulan',
@@ -90,7 +106,7 @@ return [
         'count' => 'Jumlah insiden',
         'series' => 'Kerugian bersih',
         'count_note' => ':count insiden',
-        'note' => 'Berdasarkan tanggal kejadian, insiden berstatus Disetujui atau Ditutup. Tidak terpengaruh filter periode.',
+        'note' => 'Berdasarkan tanggal kejadian, insiden berstatus Disetujui atau Ditutup. Tidak terpengaruh filter periode; filter area proses hanya menghitung insiden yang tertaut ke risiko.',
     ],
 
     'accounts' => [

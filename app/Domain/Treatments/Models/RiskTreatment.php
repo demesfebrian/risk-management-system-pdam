@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Treatments\Models;
 
+use App\Domain\Assessments\Enums\ScoreType;
 use App\Domain\Audit\Concerns\Auditable;
 use App\Domain\MasterData\Models\OrgUnit;
 use App\Domain\Risks\Models\Risk;
@@ -11,6 +12,7 @@ use App\Domain\Treatments\Enums\TreatmentProgressStatus;
 use App\Domain\Treatments\Enums\TreatmentResponse;
 use App\Domain\Treatments\Enums\TreatmentStatus;
 use App\Domain\Treatments\Policies\RiskTreatmentPolicy;
+use App\Domain\Treatments\Support\OpinionGivers;
 use App\Domain\Users\Enums\Permission;
 use App\Domain\Users\Enums\UserStatus;
 use App\Domain\Users\Models\User;
@@ -45,11 +47,19 @@ use Illuminate\Support\Str;
  * @property ?CarbonImmutable $due_date
  * @property ?string $budget
  * @property ?string $expected_output
+ * @property ?CarbonImmutable $valid_until
+ * @property ?string $options_considered
+ * @property ?string $ongoing_controls
+ * @property ?string $monitored_kris
+ * @property ?int $residual_score
+ * @property ?string $residual_level
+ * @property ?string $residual_basis
  * @property int $progress
  * @property ?CarbonImmutable $completed_at
  * @property TreatmentStatus $status
  * @property int $approval_steps
  * @property int $approval_step
+ * @property ?int $opinion_id
  * @property int $created_by
  * @property \Illuminate\Support\Carbon $created_at
  * @property \Illuminate\Support\Carbon $updated_at
@@ -58,9 +68,11 @@ use Illuminate\Support\Str;
  * @property-read User $creator
  * @property-read Collection<int, TreatmentProgressUpdate> $progressUpdates
  * @property-read Collection<int, TreatmentExtension> $extensions
+ * @property-read ?RiskAcceptanceOpinion $opinion
+ * @property-read Collection<int, RiskAcceptanceOpinion> $opinions
  * @property-read Collection<int, \App\Domain\Workflow\Models\Approval> $approvals
  */
-#[Fillable(['response', 'action_plan', 'pic_id', 'start_date', 'due_date', 'budget', 'expected_output'])]
+#[Fillable(['response', 'action_plan', 'pic_id', 'start_date', 'due_date', 'budget', 'expected_output', 'valid_until', 'options_considered', 'ongoing_controls', 'monitored_kris'])]
 #[UseFactory(RiskTreatmentFactory::class)]
 #[UsePolicy(RiskTreatmentPolicy::class)]
 class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWorkflowHooks
@@ -72,6 +84,9 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
     use HasFactory;
 
     public const int DIREKSI_STEP = 2;
+
+    // Buku Pedoman v8 bagian 3.9: penerimaan risiko berlaku paling lama satu tahun.
+    public const int ACCEPTANCE_MAX_DAYS = 366;
 
     protected $attributes = [
         'status' => 'draft',
@@ -87,11 +102,13 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
             'start_date' => 'immutable_date',
             'due_date' => 'immutable_date',
             'completed_at' => 'immutable_date',
+            'valid_until' => 'immutable_date',
             'budget' => 'decimal:2',
             'progress' => 'integer',
             'status' => TreatmentStatus::class,
             'approval_steps' => 'integer',
             'approval_step' => 'integer',
+            'residual_score' => 'integer',
         ];
     }
 
@@ -147,6 +164,24 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
     }
 
     /**
+     * Pendapat yang berlaku untuk pengajuan berjalan; pengajuan ulang memerlukan pendapat baru.
+     *
+     * @return BelongsTo<RiskAcceptanceOpinion, $this>
+     */
+    public function opinion(): BelongsTo
+    {
+        return $this->belongsTo(RiskAcceptanceOpinion::class, 'opinion_id');
+    }
+
+    /**
+     * @return HasMany<RiskAcceptanceOpinion, $this>
+     */
+    public function opinions(): HasMany
+    {
+        return $this->hasMany(RiskAcceptanceOpinion::class)->orderBy('id');
+    }
+
+    /**
      * PIC wajib punya akun aktif di unit risiko, unit induknya, atau sub-unitnya.
      *
      * @return Collection<int, User>
@@ -199,6 +234,46 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
             && ($this->risk->latestAssessment()?->exceedsAppetite() ?? false);
     }
 
+    // FR-RT-08: Direksi baru dapat memutuskan setelah ada pendapat Ketua Tim MR.
+    public function awaitsOpinion(): bool
+    {
+        return $this->response === TreatmentResponse::Accept
+            && $this->status === TreatmentStatus::Submitted
+            && $this->approval_step >= self::DIREKSI_STEP
+            && $this->opinion_id === null;
+    }
+
+    public function isExpiredAcceptance(?CarbonImmutable $today = null): bool
+    {
+        return $this->response === TreatmentResponse::Accept
+            && $this->status === TreatmentStatus::Approved
+            && $this->valid_until !== null
+            && $this->valid_until->toDateString() < ($today ?? self::today())->toDateString();
+    }
+
+    // Setelah diajukan memakai nilai yang dibekukan saat itu; sebelum itu, atau pada data lama, memakai penilaian terbaru.
+    public function residualSummary(): ?string
+    {
+        if ($this->status->isEditable() || $this->residual_score === null) {
+            [$score, $level, $basis] = $this->latestResidual();
+        } else {
+            [$score, $level, $basis] = [$this->residual_score, $this->residual_level, $this->residual_basis];
+        }
+
+        return $score === null ? null : "{$score} · {$level} ({$basis})";
+    }
+
+    /**
+     * @return array{?int, ?string, ?string}
+     */
+    private function latestResidual(): array
+    {
+        $assessment = $this->risk->latestAssessment();
+        $residual = $assessment?->score(ScoreType::Residual);
+
+        return $assessment === null || $residual === null ? [null, null, null] : [$residual->score, $residual->level_name, $assessment->period->name];
+    }
+
     public function isApprovedByDireksi(): bool
     {
         return $this->status === TreatmentStatus::Approved && $this->approval_steps >= self::DIREKSI_STEP;
@@ -224,7 +299,19 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
                 ->orWhere(fn (Builder $acceptance) => $acceptance
                     ->where('response', TreatmentResponse::Accept)
                     ->where('status', TreatmentStatus::Approved)
-                    ->where('approval_steps', '>=', self::DIREKSI_STEP)))
+                    ->where('approval_steps', '>=', self::DIREKSI_STEP)
+                    ->where(fn (Builder $validity) => $validity->whereNull('valid_until')->orWhere('valid_until', '>=', self::today()->toDateString()))))
+            ->exists();
+    }
+
+    // Risiko yang tidak boleh diterima wajib punya rencana mitigasi (bukan penerimaan), berapa pun besarannya.
+    public static function hasMitigationPlan(Risk $risk, bool $requireApprovedPlan): bool
+    {
+        return self::query()
+            ->where('risk_id', $risk->id)
+            ->where('response', '!=', TreatmentResponse::Accept)
+            ->whereIn('status', $requireApprovedPlan ? [TreatmentStatus::Approved] : [TreatmentStatus::Submitted, TreatmentStatus::Approved])
+            ->whereNull('completed_at')
             ->exists();
     }
 
@@ -284,7 +371,7 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
                     ->whereHas('risk', fn (Builder $risk) => $risk->whereIn('owner_id', Delegations::approverIds($user))));
 
                 if ($canApproveAcceptance) {
-                    $query->orWhere('approval_step', self::DIREKSI_STEP);
+                    $query->orWhere(fn (Builder $second) => $second->where('approval_step', self::DIREKSI_STEP)->whereNotNull('opinion_id'));
                 }
             });
     }
@@ -313,7 +400,7 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
     public function isApproverForCurrentStep(User $user): bool
     {
         return $this->approval_step >= self::DIREKSI_STEP
-            ? $user->can(Permission::RisksApproveAcceptance->value)
+            ? ! $this->awaitsOpinion() && $user->can(Permission::RisksApproveAcceptance->value)
             : $user->can(Permission::RisksApprove->value) && Delegations::actsFor($user, $this->approverId());
     }
 
@@ -322,8 +409,13 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
         $this->approval_step++;
     }
 
+    // Selama pendapat ditunggu, yang ditagih adalah pemberi pendapat, bukan Direksi.
     public function approversForCurrentStep(): Collection
     {
+        if ($this->awaitsOpinion()) {
+            return OpinionGivers::for($this);
+        }
+
         if ($this->approval_step >= self::DIREKSI_STEP) {
             return User::permission(Permission::RisksApproveAcceptance->value)->where('status', UserStatus::Active)->get();
         }
@@ -377,6 +469,11 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
         // Jumlah tahap ditetapkan saat diajukan agar tidak berubah di tengah jalan ketika penilaian baru dibuat.
         if ($action === ApprovalAction::Submit) {
             $this->approval_steps = $this->requiresDireksiApproval() ? self::DIREKSI_STEP : 1;
+            $this->opinion_id = null;
+
+            if ($this->response === TreatmentResponse::Accept) {
+                [$this->residual_score, $this->residual_level, $this->residual_basis] = $this->latestResidual();
+            }
         }
     }
 

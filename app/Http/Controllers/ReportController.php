@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskPeriod;
 use App\Domain\Reports\Actions\BuildDashboardAction;
@@ -54,6 +55,7 @@ class ReportController extends Controller
                 'period' => (string) (BuildDashboardAction::defaultPeriodId($user) ?? ''),
                 'unit' => '',
                 'category' => '',
+                'process_area' => '',
                 'from' => $today->startOfYear()->toDateString(),
                 'to' => $today->toDateString(),
             ],
@@ -64,6 +66,7 @@ class ReportController extends Controller
                     'description' => $type->description(),
                     'usesPeriod' => $type->usesPeriod(),
                     'usesDateRange' => $type->usesDateRange(),
+                    'usesMonitoringPresets' => $type === ReportType::RiskMonitoring,
                 ], ReportType::cases()),
                 'formats' => Present::options(ReportFormat::cases()),
                 'periods' => RiskPeriod::query()->orderByDesc('start_date')->get()
@@ -75,6 +78,8 @@ class ReportController extends Controller
                 ], ReportOptions::units($user)),
                 'categories' => RiskCategory::query()->topLevel()->orderBy('code')->get()
                     ->map(fn (RiskCategory $category): array => ['value' => (string) $category->id, 'label' => $category->code.' · '.$category->name])->all(),
+                'processAreas' => ProcessArea::query()->orderBy('name')->get()
+                    ->map(fn (ProcessArea $area): array => ['value' => (string) $area->id, 'label' => $area->name])->all(),
             ],
             'reports' => $reports->map(fn (GeneratedReport $report): array => [
                 'id' => $report->id,

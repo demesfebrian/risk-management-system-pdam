@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Risks\Actions;
 
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\Risks\Enums\RiskImportColumn;
 use App\Domain\Risks\Models\Risk;
@@ -32,8 +33,9 @@ class BuildRiskImportTemplateAction
             ->orderBy('code')
             ->get();
         $categories = RiskCategory::query()->where('is_active', true)->with('parent')->orderBy('code')->get();
+        $areas = ProcessArea::query()->where('is_active', true)->orderBy('name')->get();
 
-        $this->fillDataSheet($data, max($units->count(), 1), max($categories->count(), 1));
+        $this->fillDataSheet($data, max($units->count(), 1), max($categories->count(), 1), max($areas->count(), 1));
         $this->fillInstructions($spreadsheet->createSheet()->setTitle(__('risks.import.template.instructions_sheet')));
 
         $this->fillTable(
@@ -50,6 +52,12 @@ class BuildRiskImportTemplateAction
                 $category->name,
                 $category->parent ? $category->parent->code.' · '.$category->parent->name : '',
             ])->all(),
+        );
+
+        $this->fillTable(
+            $spreadsheet->createSheet()->setTitle(__('risks.import.template.process_areas_sheet')),
+            [__('risks.import.template.name'), __('risks.import.template.scope')],
+            $areas->map(fn (ProcessArea $area): array => [$area->name, (string) $area->scope])->all(),
         );
 
         $owners = [];
@@ -74,10 +82,10 @@ class BuildRiskImportTemplateAction
         return __('risks.import.template.data_sheet');
     }
 
-    private function fillDataSheet(Worksheet $sheet, int $unitCount, int $categoryCount): void
+    private function fillDataSheet(Worksheet $sheet, int $unitCount, int $categoryCount, int $areaCount): void
     {
         $maxRow = (int) config('rms.risk_import.max_rows') + 1;
-        $widths = [14, 14, 40, 40, 30, 40, 40, 20, 18, 16, 18, 14, 12, 14, 12, 50];
+        $widths = [14, 14, 26, 40, 40, 30, 40, 14, 40, 20, 18, 18, 16, 18, 14, 12, 14, 12, 50, 16, 18];
 
         foreach (RiskImportColumn::cases() as $index => $column) {
             $letter = $column->letter();
@@ -101,12 +109,14 @@ class BuildRiskImportTemplateAction
         $date = RiskImportColumn::IdentifiedAt->letter();
         $sheet->getStyle($date.'2:'.$date.$maxRow)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_DATE_DDMMYYYY);
 
-        foreach ([RiskImportColumn::InherentLikelihood, RiskImportColumn::InherentImpact, RiskImportColumn::ResidualLikelihood, RiskImportColumn::ResidualImpact] as $column) {
+        foreach ([RiskImportColumn::InherentLikelihood, RiskImportColumn::InherentImpact, RiskImportColumn::ResidualLikelihood, RiskImportColumn::ResidualImpact, RiskImportColumn::CauseTypes, RiskImportColumn::ControlDesigns, RiskImportColumn::ControlEffectiveness] as $column) {
             $sheet->getStyle($column->letter().'2:'.$column->letter().$maxRow)->getAlignment()->setHorizontal('center');
         }
 
         $this->listValidation($sheet, RiskImportColumn::UnitCode, $maxRow, __('risks.import.template.units_sheet'), $unitCount);
         $this->listValidation($sheet, RiskImportColumn::CategoryCode, $maxRow, __('risks.import.template.categories_sheet'), $categoryCount);
+        $this->listValidation($sheet, RiskImportColumn::ProcessArea, $maxRow, __('risks.import.template.process_areas_sheet'), $areaCount);
+        $this->publicHealthValidation($sheet, $maxRow);
     }
 
     private function listValidation(Worksheet $sheet, RiskImportColumn $column, int $maxRow, string $sourceSheet, int $count): void
@@ -120,6 +130,20 @@ class BuildRiskImportTemplateAction
             ->setFormula1("'".str_replace("'", "''", $sourceSheet)."'!\$A\$2:\$A\$".($count + 1));
 
         $sheet->setDataValidation($column->letter().'2:'.$column->letter().$maxRow, $validation);
+    }
+
+    private function publicHealthValidation(Worksheet $sheet, int $maxRow): void
+    {
+        $validation = new DataValidation();
+        $validation->setType(DataValidation::TYPE_LIST)
+            ->setErrorStyle(DataValidation::STYLE_STOP)
+            ->setAllowBlank(true)
+            ->setShowDropDown(true)
+            ->setShowErrorMessage(true)
+            ->setFormula1('"'.__('reports.yes').','.__('reports.no').'"');
+        $letter = RiskImportColumn::PublicHealth->letter();
+
+        $sheet->setDataValidation($letter.'2:'.$letter.$maxRow, $validation);
     }
 
     private function fillInstructions(Worksheet $sheet): void

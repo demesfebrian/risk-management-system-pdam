@@ -4,7 +4,7 @@ import { Download, FileUp, Plus, ShieldAlert } from 'lucide-react';
 import { EmptyState, FilterBar, FilterSelect, useListFilters } from '@/components/list-filters';
 import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
-import { Status } from '@/components/status-badge';
+import { Status, StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,7 +12,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import AppLayout from '@/layouts/app-layout';
 import type { Option, StatusValue } from '@/types';
 
-type Filters = { search: string; unit: string; category: string; status: string };
+type Filters = { search: string; unit: string; category: string; status: string; process_area: string };
 
 type RiskRow = {
     id: number;
@@ -22,14 +22,17 @@ type RiskRow = {
     href: string;
     unit: string;
     category: string;
+    processArea: string | null;
     owner: string;
     identifiedAt: string;
     status: StatusValue;
+    needsReassessment: boolean;
+    acceptanceExpired: boolean;
 };
 
 type Props = {
     filters: Filters;
-    options: { units: Option[]; categories: Option[]; statuses: Option[] };
+    options: { units: Option[]; categories: Option[]; statuses: Option[]; processAreas: Option[] };
     risks: { data: RiskRow[]; meta: { from: number | null; to: number | null; total: number; prev: string | null; next: string | null } };
     can: { create: boolean; import: boolean };
     urls: { index: string; create: string; import: string; export: string };
@@ -86,6 +89,14 @@ export default function RiskIndex({ filters, options, risks, can, urls }: Props)
                         options={options.categories}
                         onChange={(category) => apply({ category })}
                     />
+                    <FilterSelect
+                        id="risk-process-area"
+                        label={t('risks.fields.process_area')}
+                        allLabel={t('risks.filters.all_process_areas')}
+                        value={filters.process_area}
+                        options={options.processAreas}
+                        onChange={(process_area) => apply({ process_area })}
+                    />
                     <FilterSelect id="risk-status" label={t('risks.fields.status')} allLabel={t('risks.filters.all_status')} value={filters.status} options={options.statuses} onChange={(status) => apply({ status })} />
                 </FilterBar>
 
@@ -95,30 +106,45 @@ export default function RiskIndex({ filters, options, risks, can, urls }: Props)
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>{t('risks.fields.code')}</TableHead>
+                                <TableHead className="pl-4">{t('risks.fields.code')}</TableHead>
                                 <TableHead>{t('risks.fields.title')}</TableHead>
                                 <TableHead>{t('risks.fields.unit')}</TableHead>
-                                <TableHead>{t('risks.fields.category')}</TableHead>
+                                <TableHead>
+                                    {t('risks.fields.category')} / {t('risks.fields.process_area')}
+                                </TableHead>
                                 <TableHead>{t('risks.fields.owner')}</TableHead>
                                 <TableHead>{t('risks.fields.identified_at')}</TableHead>
-                                <TableHead>{t('risks.fields.status')}</TableHead>
+                                <TableHead className="pr-4">{t('risks.fields.status')}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {risks.data.map((risk) => (
                                 <TableRow key={risk.id}>
-                                    <TableCell className="tabular-nums">{risk.code}</TableCell>
-                                    <TableCell className="min-w-64 whitespace-normal">
+                                    <TableCell className="pl-4 tabular-nums">{risk.code}</TableCell>
+                                    <TableCell className="min-w-56 whitespace-normal">
                                         <Link href={risk.href} className="font-medium hover:underline">
                                             {risk.title}
                                         </Link>
                                         {risk.sop && <div className="text-xs text-muted-foreground">{risk.sop}</div>}
+                                        {risk.acceptanceExpired && (
+                                            <div className="mt-1">
+                                                <StatusBadge tone="warning">{t('risks.acceptance_expired.badge')}</StatusBadge>
+                                            </div>
+                                        )}
+                                        {risk.needsReassessment && (
+                                            <div className="mt-1">
+                                                <StatusBadge tone="warning">{t('risks.reassessment.badge')}</StatusBadge>
+                                            </div>
+                                        )}
                                     </TableCell>
-                                    <TableCell>{risk.unit}</TableCell>
-                                    <TableCell className="text-sm">{risk.category}</TableCell>
-                                    <TableCell>{risk.owner && <Person name={risk.owner} />}</TableCell>
+                                    <TableCell className="min-w-28 whitespace-normal">{risk.unit}</TableCell>
+                                    <TableCell className="min-w-32 whitespace-normal">
+                                        {risk.category}
+                                        {risk.processArea && <div className="text-xs text-muted-foreground">{risk.processArea}</div>}
+                                    </TableCell>
+                                    <TableCell className="min-w-36 whitespace-normal">{risk.owner && <Person name={risk.owner} />}</TableCell>
                                     <TableCell className="tabular-nums">{risk.identifiedAt}</TableCell>
-                                    <TableCell>
+                                    <TableCell className="pr-4">
                                         <Status status={risk.status} />
                                     </TableCell>
                                 </TableRow>

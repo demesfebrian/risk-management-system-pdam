@@ -305,7 +305,7 @@ it('syncs controls in order and removes the ones left out', function () {
 });
 
 it('validates and stores controls from the form', function () {
-    $control = ['name' => '', 'type' => ControlType::Preventive->value, 'effectiveness' => ControlEffectiveness::PartiallyEffective->value, 'description' => ''];
+    $control = ['name' => '', 'type' => ControlType::Preventive->value, 'design' => 'A', 'effectiveness' => ControlEffectiveness::PartiallyEffective->value, 'description' => ''];
 
     $this->actingAs($this->officer)->post(route('risks.assessments.store', $this->risk), assessmentPayload($this, extra: ['controls' => [$control]]))
         ->assertSessionHasErrors('controls.0.name');

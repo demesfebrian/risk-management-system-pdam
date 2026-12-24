@@ -1,13 +1,14 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { Person } from '@/components/user-avatar';
 import { Progress } from '@/components/ui/progress';
-import { Pencil } from 'lucide-react';
+import { Download, Info, Pencil } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { Field } from '@/components/form-field';
 import { PageHeader } from '@/components/page-header';
 import { DetailList, SectionCard } from '@/components/section-card';
-import { Status } from '@/components/status-badge';
+import { Status, StatusBadge } from '@/components/status-badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { CardContent } from '@/components/ui/card';
@@ -32,6 +33,12 @@ type Props = {
         dueDate: string | null;
         budget: string | null;
         expectedOutput: string | null;
+        validUntil: string | null;
+        expired: boolean;
+        optionsConsidered: string | null;
+        ongoingControls: string | null;
+        monitoredKris: string | null;
+        residual: string | null;
         progress: number;
         completedAt: string | null;
         creator: string;
@@ -39,15 +46,22 @@ type Props = {
         status: StatusValue;
         monitoring: StatusValue | null;
     };
-    risk: { code: string; title: string; href: string };
+    risk: { code: string; title: string; href: string | null };
+    opinion: OpinionData | null;
     progressUpdates: Array<{ id: number; href: string; progress: number; note: string; creator: string; at: string; status: StatusValue }>;
     extensions: Array<{ id: number; href: string; previousDueDate: string; requestedDueDate: string; reason: string; status: StatusValue }>;
     workflow: WorkflowData;
-    can: { update: boolean; delete: boolean; addProgress: boolean; requestExtension: boolean };
-    urls: { index: string; edit: string; destroy: string; storeProgress: string; storeExtension: string };
+    can: { update: boolean; delete: boolean; addProgress: boolean; requestExtension: boolean; giveOpinion: boolean };
+    urls: { index: string; edit: string; destroy: string; storeProgress: string; storeExtension: string; storeOpinion: string; pdf: string | null };
 };
 
-export default function TreatmentShow({ treatment, risk, progressUpdates, extensions, workflow, can, urls }: Props) {
+type OpinionData = {
+    awaiting: boolean;
+    givers: string[];
+    entries: Array<{ id: number; text: string; user: string; capacity: string; at: string; current: boolean }>;
+};
+
+export default function TreatmentShow({ treatment, risk, opinion, progressUpdates, extensions, workflow, can, urls }: Props) {
     const { t } = useTranslation();
 
     const details = treatment.isPlan
@@ -68,20 +82,35 @@ export default function TreatmentShow({ treatment, risk, progressUpdates, extens
               },
               ...(treatment.completedAt ? [{ label: t('treatments.fields.completed_at'), value: <span className="tabular-nums">{treatment.completedAt}</span> }] : []),
           ]
-        : [{ label: t('treatments.acceptance.route'), value: treatment.needsDireksi ? t('treatments.acceptance.route_direksi') : t('treatments.acceptance.route_owner') }];
+        : [
+              { label: t('treatments.fields.residual'), value: treatment.residual ?? '–' },
+              { label: t('treatments.fields.options_considered'), value: treatment.optionsConsidered ?? '–' },
+              { label: t('treatments.fields.ongoing_controls'), value: treatment.ongoingControls ?? '–' },
+              { label: t('treatments.fields.monitored_kris'), value: treatment.monitoredKris ?? '–' },
+              { label: t('treatments.fields.valid_until'), value: <span className="tabular-nums">{treatment.validUntil ?? '–'}</span> },
+              { label: t('treatments.acceptance.route'), value: treatment.needsDireksi ? t('treatments.acceptance.route_direksi') : t('treatments.acceptance.route_owner') },
+          ];
 
     return (
         <AppLayout title={`${t('treatments.title')} · ${risk.code}`}>
             <PageHeader
                 title={treatment.heading}
                 description={risk.title}
-                crumbs={[{ label: t('treatments.title'), href: urls.index }, { label: risk.code, href: risk.href }]}
+                crumbs={[{ label: t('treatments.title'), href: urls.index }, { label: risk.code, href: risk.href ?? undefined }]}
                 actions={
                     <>
                         {can.delete && (
                             <ConfirmButton destructive className="text-destructive" description={t('treatments.confirm_delete')} confirmLabel={t('app.actions.delete')} onConfirm={() => router.delete(urls.destroy)}>
                                 {t('app.actions.delete')}
                             </ConfirmButton>
+                        )}
+                        {urls.pdf && (
+                            <Button variant="outline" asChild>
+                                <a href={urls.pdf}>
+                                    <Download aria-hidden="true" />
+                                    {t('treatments.actions.pdf')}
+                                </a>
+                            </Button>
                         )}
                         {can.update && (
                             <Button asChild>
@@ -97,11 +126,12 @@ export default function TreatmentShow({ treatment, risk, progressUpdates, extens
                 <div className="flex flex-wrap gap-1 pt-1">
                     <Status status={treatment.status} />
                     {treatment.monitoring && <Status status={treatment.monitoring} />}
+                    {treatment.expired && <StatusBadge tone="warning">{t('treatments.acceptance.expired')}</StatusBadge>}
                 </div>
             </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-12">
-                <div className="grid content-start gap-6 lg:col-span-7">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-7">
                     <SectionCard title={treatment.isPlan ? t('treatments.fields.action_plan') : t('treatments.acceptance.title')}>
                         <CardContent className="py-4">
                             <DetailList
@@ -201,11 +231,62 @@ export default function TreatmentShow({ treatment, risk, progressUpdates, extens
                     )}
                 </div>
 
-                <div className="grid content-start gap-6 lg:col-span-5">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-5">
+                    {opinion && (opinion.awaiting || opinion.entries.length > 0) && <OpinionCard opinion={opinion} canGive={can.giveOpinion} url={urls.storeOpinion} />}
                     <WorkflowPanel workflow={workflow} />
                 </div>
             </div>
         </AppLayout>
+    );
+}
+
+// FR-RT-08: pendapat Ketua Tim MR mendahului keputusan Direksi, tetapi bukan persetujuan.
+function OpinionCard({ opinion, canGive, url }: { opinion: OpinionData; canGive: boolean; url: string }) {
+    const { t } = useTranslation();
+    const form = useForm({ opinion: '' });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.post(url, { preserveScroll: true, onSuccess: () => form.reset() });
+    };
+
+    return (
+        <SectionCard title={t('treatments.opinion.title')}>
+            <CardContent className="grid gap-4 py-4">
+                {opinion.awaiting && !canGive && (
+                    <Alert role="status">
+                        <Info />
+                        <AlertDescription>{opinion.givers.length > 0 ? t('treatments.opinion.waiting', { names: opinion.givers.join(', ') }) : t('treatments.opinion.no_giver')}</AlertDescription>
+                    </Alert>
+                )}
+                {canGive && (
+                    <form onSubmit={submit} noValidate className="grid gap-4">
+                        <Field id="acceptance-opinion" label={t('treatments.opinion.field')} required help={t('treatments.opinion.help')} error={form.errors.opinion}>
+                            {(aria) => <Textarea {...aria} rows={4} maxLength={5000} value={form.data.opinion} onChange={(event) => form.setData('opinion', event.target.value)} />}
+                        </Field>
+                        <div>
+                            <Button type="submit" disabled={form.processing}>
+                                {form.processing && <Spinner aria-hidden="true" />}
+                                {t('treatments.opinion.save')}
+                            </Button>
+                        </div>
+                    </form>
+                )}
+                {opinion.entries.length > 0 && (
+                    <ol className="grid gap-4">
+                        {opinion.entries.map((entry) => (
+                            <li key={entry.id} className="grid gap-1 text-sm">
+                                <p className="text-muted-foreground">
+                                    {entry.user} · {entry.capacity} · <span className="tabular-nums">{entry.at}</span>
+                                    {!entry.current && ` · ${t('treatments.opinion.previous')}`}
+                                </p>
+                                <p className="whitespace-pre-line">{entry.text}</p>
+                            </li>
+                        ))}
+                    </ol>
+                )}
+            </CardContent>
+        </SectionCard>
     );
 }
 
@@ -221,7 +302,7 @@ function ProgressBar({ value, label }: { value: number; label: string }) {
 
 function ProgressForm({ url }: { url: string }) {
     const { t } = useTranslation();
-    const form = useForm({ progress: '', note: '' });
+    const form = useForm({ progress: '', note: '', realization: '', obstacles: '', follow_up: '' });
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -238,6 +319,13 @@ function ProgressForm({ url }: { url: string }) {
                 <Field id="progress-note" label={t('treatments.fields.note')} required error={form.errors.note} className="sm:col-span-2">
                     {(aria) => <Textarea {...aria} rows={2} value={form.data.note} onChange={(event) => form.setData('note', event.target.value)} />}
                 </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+                {(['realization', 'obstacles', 'follow_up'] as const).map((name) => (
+                    <Field key={name} id={`progress-${name}`} label={t(`treatments.fields.${name}`)} error={form.errors[name]}>
+                        {(aria) => <Textarea {...aria} rows={3} maxLength={2000} value={form.data[name]} onChange={(event) => form.setData(name, event.target.value)} />}
+                    </Field>
+                ))}
             </div>
             <div>
                 <Button type="submit" variant="outline" disabled={form.processing}>

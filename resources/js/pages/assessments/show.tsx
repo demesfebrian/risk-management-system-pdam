@@ -28,7 +28,7 @@ type Props = {
         updatedAt: string;
         status: StatusValue;
         scores: Array<{ type: string; label: string; score: Score | null; likelihood: number | null; impact: number | null; justification: string | null }>;
-        controls: Array<{ id: number; name: string; description: string | null; type: string; effectiveness: StatusValue }>;
+        controls: Array<{ id: number; name: string; description: string | null; type: string; design: string | null; effectiveness: StatusValue }>;
     };
     risk: { code: string; title: string; href: string };
     heatMap: { matrix: MatrixData; markers: Array<{ likelihood: number; impact: number; label: string }> };
@@ -89,7 +89,7 @@ export default function AssessmentShow({ assessment, risk, heatMap, workflow, ca
                             {item.score ? (
                                 <>
                                     <p className="text-muted-foreground tabular-nums">
-                                        {t('assessments.fields.likelihood')} {item.likelihood} × {t('assessments.fields.impact')} {item.impact}
+                                        {t('assessments.fields.likelihood')} {item.likelihood}, {t('assessments.fields.impact')} {item.impact}
                                     </p>
                                     <p className="whitespace-pre-line">{item.justification}</p>
                                     {item.type === 'residual' && assessment.residualIncreaseReason && (
@@ -107,13 +107,14 @@ export default function AssessmentShow({ assessment, risk, heatMap, workflow, ca
             </div>
 
             <div className="grid gap-6 xl:grid-cols-12">
-                <div className="grid content-start gap-6 xl:col-span-7">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 xl:col-span-7">
                     <SectionCard title={t('assessments.sections.controls')} empty={assessment.controls.length === 0 && t('assessments.empty_controls')}>
                         <Table>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>{t('assessments.fields.control_name')}</TableHead>
                                     <TableHead>{t('assessments.fields.control_type')}</TableHead>
+                                    <TableHead>{t('assessments.fields.control_design')}</TableHead>
                                     <TableHead>{t('assessments.fields.effectiveness')}</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -125,6 +126,7 @@ export default function AssessmentShow({ assessment, risk, heatMap, workflow, ca
                                             {control.description && <div className="text-xs whitespace-pre-line text-muted-foreground">{control.description}</div>}
                                         </TableCell>
                                         <TableCell>{control.type}</TableCell>
+                                        <TableCell>{control.design ?? <span className="text-muted-foreground">{t('assessments.design.unset')}</span>}</TableCell>
                                         <TableCell>
                                             <Status status={control.effectiveness} />
                                         </TableCell>
@@ -155,7 +157,7 @@ export default function AssessmentShow({ assessment, risk, heatMap, workflow, ca
                     </SectionCard>
                 </div>
 
-                <div className="grid content-start gap-6 xl:col-span-5">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 xl:col-span-5">
                     <WorkflowPanel workflow={workflow} />
 
                     <SectionCard title={t('assessments.sections.heat_map')}>

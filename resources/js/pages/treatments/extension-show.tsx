@@ -68,7 +68,7 @@ export default function ExtensionShow({ extension, values, treatment, risk, work
             </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-12">
-                <div className="grid content-start gap-6 lg:col-span-7">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-7">
                     <SectionCard title={t('treatments.extensions.title')}>
                         <CardContent className="py-4">
                             <DetailList
@@ -115,7 +115,7 @@ export default function ExtensionShow({ extension, values, treatment, risk, work
                     </SectionCard>
                 </div>
 
-                <div className="grid content-start gap-6 lg:col-span-5">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-5">
                     <WorkflowPanel workflow={workflow} />
                 </div>
             </div>

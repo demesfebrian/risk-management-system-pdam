@@ -71,6 +71,20 @@ return [
         'overdue_body' => 'Rencana mitigasi ":title" melewati tenggat :date sejak :days hari lalu. Progres terverifikasi :progress%. Perbarui progres atau ajukan perpanjangan tenggat.',
     ],
 
+    'acceptance_opinion' => [
+        'title' => 'Penerimaan risiko :risk menunggu pendapat Anda',
+        'body' => 'Penerimaan risiko :risk sudah disetujui Risk Owner. Berikan pendapat sebelum Direksi memutuskan.',
+        'unassigned_title' => 'Belum ada pemberi pendapat untuk penerimaan risiko :risk',
+        'unassigned_body' => 'Penerimaan risiko :risk menunggu pendapat Tim MR, tetapi belum ada yang berhak memberikannya. Tunjuk anggota pengganti di Data Master, Tim MR.',
+    ],
+
+    'acceptance_expiry' => [
+        'due_title' => 'Masa berlaku penerimaan risiko :risk segera habis',
+        'due_body' => 'Penerimaan risiko :risk berlaku sampai :date (:days hari lagi). Tinjau risikonya, lalu ajukan penerimaan baru atau susun rencana mitigasi.',
+        'expired_title' => 'Masa berlaku penerimaan risiko :risk sudah habis',
+        'expired_body' => 'Penerimaan risiko :risk berakhir :date, :days hari lalu, dan tidak lagi menutup selisih terhadap selera risiko. Ajukan penerimaan baru atau susun rencana mitigasi.',
+    ],
+
     'incident_escalated' => [
         'title' => 'Eskalasi insiden :code: kerugian :loss',
         'body' => 'Insiden :code ":title" di :unit mencatat kerugian aktual :loss, mencapai ambang eskalasi :threshold. Status laporan: :status.',
@@ -78,6 +92,7 @@ return [
 
     'command' => [
         'treatments' => 'Pengingat mitigasi terkirim ke :count penerima.',
+        'acceptances' => 'Pengingat masa berlaku penerimaan risiko terkirim ke :count penerima.',
         'kri' => 'Pengingat nilai KRI terkirim ke :count penerima.',
         'escalated' => 'Eskalasi approval terkirim ke :count penerima.',
         'scheduled_reports' => 'Laporan terjadwal diminta untuk :count jadwal.',

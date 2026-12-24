@@ -30,6 +30,12 @@ return [
         'corrective' => 'Corrective',
     ],
 
+    'design' => [
+        'A' => 'A - Exists',
+        'T' => 'T - Missing',
+        'unset' => 'Design not filled in',
+    ],
+
     'effectiveness' => [
         'effective' => 'Effective',
         'partially_effective' => 'Partially Effective',
@@ -52,6 +58,7 @@ return [
         'residual_increase_reason' => 'Reason residual is higher than inherent',
         'control_name' => 'Control name',
         'control_type' => 'Control type',
+        'control_design' => 'Design',
         'effectiveness' => 'Effectiveness',
         'control_description' => 'Control notes (optional)',
         'with_target' => 'Set a risk target after mitigation',
@@ -60,6 +67,7 @@ return [
     ],
 
     'help' => [
+        'design_unset' => 'Choose A when the control exists and runs, T when it does not. Design T locks effectiveness to Ineffective.',
         'period' => 'Only open periods that do not yet have an assessment for this risk.',
         'inherent' => 'Risk level before taking existing controls into account.',
         'controls' => 'Controls already in place and how effective they are; the basis of the residual assessment.',
@@ -92,6 +100,9 @@ return [
     ],
 
     'errors' => [
+        'design_missing_effective' => 'A control with design T (missing) can only be Ineffective.',
+        'mitigation_required' => 'This risk cannot be accepted (category or public health), so it must have a treatment plan whatever its score (BR-03).',
+        'mitigation_approval_required' => 'This risk cannot be accepted, so its treatment plan must be approved before this assessment is approved (BR-03).',
         'residual_increase' => 'Give a reason because the residual score is higher than the inherent score.',
         'already_assessed' => 'This risk has already been assessed in that period.',
         'period_closed' => 'Period :name is closed.',

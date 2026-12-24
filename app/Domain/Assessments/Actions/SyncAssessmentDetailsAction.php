@@ -11,6 +11,7 @@ use App\Domain\Assessments\Models\RiskAssessment;
 use App\Domain\Assessments\Models\RiskAssessmentScore;
 use App\Domain\MasterData\Actions\CalculateRiskScoreAction;
 use App\Domain\MasterData\Models\RiskMatrix;
+use InvalidArgumentException;
 
 // Skor dan kontrol disimpan lewat model agar setiap perubahan tercatat di audit trail (FR-AT-01).
 class SyncAssessmentDetailsAction
@@ -62,11 +63,19 @@ class SyncAssessmentDetailsAction
             $row === null ? $assessment->scores()->create($attributes) : $row->fill($attributes)->save();
         }
 
+        // Penjaga di luar validasi formulir, sehingga impor dan jalur lain tidak bisa menyimpan desain T yang efektif.
+        foreach ($data->controls as $control) {
+            if ($control->design !== null && ! $control->design->allows($control->effectiveness)) {
+                throw new InvalidArgumentException('Pengendalian dengan desain T hanya boleh berefektivitas Tidak Efektif.');
+            }
+        }
+
         $controls = $assessment->controls()->get()->values();
         foreach ($data->controls as $index => $control) {
             $attributes = [
                 'name' => trim($control->name),
                 'type' => $control->type,
+                'design' => $control->design,
                 'effectiveness' => $control->effectiveness,
                 'description' => filled($control->description) ? trim((string) $control->description) : null,
                 'position' => $index + 1,

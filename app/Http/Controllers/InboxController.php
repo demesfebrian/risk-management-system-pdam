@@ -25,6 +25,7 @@ class InboxController extends Controller
         return Inertia::render('workflow/inbox', [
             'pageTranslations' => Translations::groups(['workflow']),
             'awaiting' => $this->rows(WorkflowInbox::awaiting($user)),
+            'opinions' => $this->rows(WorkflowInbox::opinions($user)),
             'returned' => $this->rows(WorkflowInbox::returned($user)),
         ]);
     }

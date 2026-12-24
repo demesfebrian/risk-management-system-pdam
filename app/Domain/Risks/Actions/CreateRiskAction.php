@@ -31,7 +31,7 @@ class CreateRiskAction
                 'created_by' => $creator->id,
             ])->save();
 
-            $this->syncFactors->execute($risk, $data->causes, $data->impacts);
+            $this->syncFactors->execute($risk, $data->causes, $data->impacts, $data->causeTypes);
 
             return $risk;
         });

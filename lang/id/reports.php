@@ -20,6 +20,14 @@ return [
             'label' => 'Profil Risiko',
             'description' => 'Ringkasan, heat map, sebaran level dan kategori, serta 10 risiko teratas.',
         ],
+        'risk_map' => [
+            'label' => 'Peta Risiko (Formulir D.10)',
+            'description' => 'Peta inheren, residual, dan target dengan kode risiko di setiap sel, untuk satu unit atau perusahaan.',
+        ],
+        'risk_monitoring' => [
+            'label' => 'Pemantauan Risiko (Formulir D.5)',
+            'description' => 'Pemantauan semester atau tahunan: realisasi rencana aksi serta perubahan level risiko.',
+        ],
         'treatment_status' => [
             'label' => 'Status Mitigasi',
             'description' => 'Rencana aksi yang disetujui dengan progres dan status pemantauan per hari ini.',
@@ -58,6 +66,9 @@ return [
         'category' => 'Kategori',
         'from' => 'Dari tanggal',
         'to' => 'Sampai tanggal',
+        'process_area' => 'Area proses',
+        'matrix' => 'Matriks',
+        'monitoring_range' => 'Rentang pemantauan',
         'date_range' => 'Rentang tanggal kejadian',
         'data_scope' => 'Cakupan data',
         'generated_by' => 'Dibuat oleh',
@@ -67,6 +78,7 @@ return [
     'filters' => [
         'all_units' => 'Semua unit',
         'all_categories' => 'Semua kategori',
+        'all_process_areas' => 'Semua area proses',
         'choose_period' => 'Pilih periode',
     ],
 
@@ -101,6 +113,20 @@ return [
         'residual_level' => 'Level residual',
         'appetite' => 'Appetite',
         'above_appetite' => 'Di atas appetite',
+        'inherent_position' => 'K / D inheren',
+        'causes' => 'Penyebab (C/UC)',
+        'control_design' => 'Desain pengendalian (A/T)',
+        'residual_position' => 'K / D residual',
+        'target' => 'Skor target',
+        'target_level' => 'Level target',
+        'target_position' => 'K / D target',
+        'output' => 'Keluaran',
+        'plan_target' => 'Target',
+        'realization' => 'Realisasi',
+        'schedule' => 'Waktu pelaksanaan',
+        'previous_level' => 'Level sebelumnya',
+        'current_level' => 'Level sekarang',
+        'movement' => 'Arah',
         'indicator' => 'Indikator',
         'value' => 'Nilai',
         'status' => 'Status',
@@ -126,6 +152,51 @@ return [
     'profile' => [
         'summary' => 'Ringkasan',
         'heat_map' => 'Heat map :type',
+    ],
+
+    'mixed_matrices' => 'Besaran dari matriks yang berbeda tidak sebanding dan tidak boleh dibandingkan.',
+    'unapproved' => ':count penilaian belum disetujui sehingga tidak dimuat.',
+    'signature_date' => 'Tanggal',
+
+    'signatures' => [
+        'prepared_officer' => 'Disusun: Risk Officer',
+        'approved_owner' => 'Disetujui: Risk Owner',
+        'prepared_team' => 'Disusun: Ketua Tim MR',
+        'received_director' => 'Diterima: Direktur',
+    ],
+
+    'presets' => [
+        'label' => 'Rentang cepat',
+        'first_semester' => 'Semester I :year',
+        'second_semester' => 'Semester II :year',
+        'annual' => 'Tahun :year',
+    ],
+
+    'map' => [
+        'inherent' => 'Inheren (sebelum pengendalian)',
+        'crowded' => 'Kode pada sel padat: :map',
+        'position' => 'K / D',
+        'magnitude' => 'Besaran',
+        'total' => ':count risiko',
+        'residual' => 'Residual saat ini',
+        'target' => 'Target setelah mitigasi',
+        'list' => 'Daftar risiko pada peta',
+        'note' => 'Angka pada sel adalah besaran risiko menurut :name.',
+        'missing_target' => ':count risiko belum memiliki target.',
+    ],
+
+    'monitoring' => [
+        'section' => 'Pemantauan risiko',
+        'no_previous' => 'Belum ada',
+        'no_plan' => 'Belum ada rencana aksi yang disetujui.',
+        'target' => '100% pada :date',
+        'note' => 'Level sekarang adalah penilaian residual terakhir pada rentang laporan. Level sebelumnya adalah penilaian terakhir sebelum rentang itu, yaitu akhir semester atau tahun sebelumnya; bila tidak ada ditulis "Belum ada". Arah dibandingkan dari besaran pada matriks yang sama.',
+        'directions' => [
+            'up' => 'Naik',
+            'same' => 'Tetap',
+            'down' => 'Turun',
+            'different_matrix' => 'Tidak dibandingkan (matriks berbeda)',
+        ],
     ],
 
     'treatments' => [

@@ -1,8 +1,9 @@
 import { Link, useForm } from '@inertiajs/react';
-import { Info, Plus, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { Field, FormSection, SelectField } from '@/components/form-field';
 import { FieldError } from '@/components/field-error';
+import { ActiveCheckbox } from '@/components/master-data';
 import { PageHeader } from '@/components/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -19,12 +20,16 @@ type Values = {
     description: string;
     org_unit_id: string;
     risk_category_id: string;
+    process_area_id: string;
+    public_health: boolean;
+    risk_context_objective_id: string;
     objective: string;
     sop_code: string;
     sop_reference: string;
     owner_id: string;
     identified_at: string;
     causes: string[];
+    cause_types: string[];
     impacts: string[];
     incident: number | null;
 };
@@ -35,21 +40,27 @@ type Props = {
     fromIncident: boolean;
     maxFactors: number;
     library: Array<Option & { title: string; description: string; categoryId: string; causes: string[]; impacts: string[] }>;
-    options: { units: Option[]; categories: Option[]; owners: Record<string, Option[]> };
+    options: { units: Option[]; categories: Option[]; processAreas: Option[]; owners: Record<string, Option[]>; objectives: Record<string, Option[]> };
+    unitsWithContext: string[];
     urls: { submit: string; cancel: string };
 };
 
+// Radix Select tidak menerima nilai kosong, jadi "belum ditautkan" memakai nilai pengganti ini.
+const NO_OBJECTIVE = 'none';
+
 // FR-RR-01, FR-RR-02: risiko disimpan sebagai Draft dan dapat diubah sampai diajukan.
-export default function RiskForm({ risk, values, fromIncident, maxFactors, library, options, urls }: Props) {
+export default function RiskForm({ risk, values, fromIncident, maxFactors, library, options, unitsWithContext, urls }: Props) {
     const { t } = useTranslation();
     const form = useForm<Values>(values);
     const owners = options.owners[form.data.org_unit_id] ?? [];
+    const objectives = options.objectives[form.data.org_unit_id] ?? [];
+    const contextMissing = form.data.org_unit_id !== '' && !unitsWithContext.includes(form.data.org_unit_id);
     const title = risk ? t('risks.actions.edit') : t('risks.actions.create');
 
     // Risk Owner dipilih otomatis bila unit hanya punya satu calon.
     const changeUnit = (unit: string) => {
         const candidates = options.owners[unit] ?? [];
-        form.setData((data) => ({ ...data, org_unit_id: unit, owner_id: candidates.length === 1 ? candidates[0].value : '' }));
+        form.setData((data) => ({ ...data, org_unit_id: unit, risk_context_objective_id: '', owner_id: candidates.length === 1 ? candidates[0].value : '' }));
     };
 
     const applyTemplate = (id: string) => {
@@ -63,6 +74,7 @@ export default function RiskForm({ risk, values, fromIncident, maxFactors, libra
             description: template.description,
             risk_category_id: options.categories.some((category) => category.value === template.categoryId) ? template.categoryId : data.risk_category_id,
             causes: template.causes.length > 0 ? template.causes : [''],
+            cause_types: template.causes.length > 0 ? template.causes.map(() => '') : [''],
             impacts: template.impacts.length > 0 ? template.impacts : [''],
         }));
     };
@@ -126,6 +138,17 @@ export default function RiskForm({ risk, values, fromIncident, maxFactors, libra
                                     />
                                 )}
                             </Field>
+                            <Field id="risk-process-area" label={t('risks.fields.process_area')} required help={t('risks.help.process_area')} error={form.errors.process_area_id}>
+                                {(aria) => (
+                                    <SelectField
+                                        {...aria}
+                                        value={form.data.process_area_id}
+                                        onChange={(value) => form.setData('process_area_id', value)}
+                                        options={options.processAreas}
+                                        placeholder={t('master-data.choose')}
+                                    />
+                                )}
+                            </Field>
                             <Field
                                 id="risk-owner"
                                 label={t('risks.fields.owner')}
@@ -147,6 +170,27 @@ export default function RiskForm({ risk, values, fromIncident, maxFactors, libra
                             <Field id="risk-identified" label={t('risks.fields.identified_at')} required error={form.errors.identified_at}>
                                 {(aria) => <Input {...aria} type="date" value={form.data.identified_at} onChange={(event) => form.setData('identified_at', event.target.value)} />}
                             </Field>
+                            <div className="md:col-span-2">
+                                <ActiveCheckbox id="risk-public-health" checked={form.data.public_health} onChange={(checked) => form.setData('public_health', checked)} label={t('risks.fields.public_health')} help={t('risks.help.public_health')} />
+                            </div>
+                            {contextMissing && (
+                                <Alert className="border-warning/40 text-warning md:col-span-2" role="status">
+                                    <TriangleAlert />
+                                    <AlertDescription className="text-warning">{t('risks.help.context_missing')}</AlertDescription>
+                                </Alert>
+                            )}
+                            <Field id="risk-context-objective" label={t('risks.fields.context_objective')} help={t('risks.help.context_objective')} error={form.errors.risk_context_objective_id} className="md:col-span-2">
+                                {(aria) => (
+                                    <SelectField
+                                        {...aria}
+                                        value={form.data.risk_context_objective_id === '' ? NO_OBJECTIVE : form.data.risk_context_objective_id}
+                                        onChange={(value) => form.setData('risk_context_objective_id', value === NO_OBJECTIVE ? '' : value)}
+                                        options={[{ value: NO_OBJECTIVE, label: t('risks.help.context_objective_none') }, ...objectives]}
+                                        placeholder={t('risks.help.context_objective_choose')}
+                                        disabled={objectives.length === 0}
+                                    />
+                                )}
+                            </Field>
                             <Field id="risk-objective" label={t('risks.fields.objective')} help={t('risks.help.objective')} error={form.errors.objective} className="md:col-span-2">
                                 {(aria) => <Textarea {...aria} rows={2} value={form.data.objective} onChange={(event) => form.setData('objective', event.target.value)} />}
                             </Field>
@@ -162,7 +206,14 @@ export default function RiskForm({ risk, values, fromIncident, maxFactors, libra
                     {(['causes', 'impacts'] as const).map((property) => {
                         const singular = property === 'causes' ? 'cause' : 'impact';
                         const items = form.data[property];
-                        const setItems = (next: string[]) => form.setData(property, next.length > 0 ? next : ['']);
+                        const setItems = (next: string[], types?: string[]) => {
+                            form.setData((data) => ({
+                                ...data,
+                                [property]: next.length > 0 ? next : [''],
+                                ...(property === 'causes' ? { cause_types: types && types.length > 0 ? types : [''] } : {}),
+                            }));
+                        };
+                        const types = form.data.cause_types;
 
                         return (
                             <FormSection key={property} title={t(`risks.fields.${property}`)} description={t(`risks.help.${property}`)} required>
@@ -187,9 +238,28 @@ export default function RiskForm({ risk, values, fromIncident, maxFactors, libra
                                                         value={value}
                                                         aria-invalid={itemError ? true : undefined}
                                                         aria-describedby={itemError ? `${id}-error` : undefined}
-                                                        onChange={(event) => setItems(items.map((item, i) => (i === index ? event.target.value : item)))}
+                                                        onChange={(event) => setItems(items.map((item, i) => (i === index ? event.target.value : item)), types)}
                                                     />
                                                     <FieldError id={`${id}-error`} message={itemError} />
+                                                    {property === 'causes' && (
+                                                        <div className="grid gap-1">
+                                                            <label htmlFor={`${id}-type`} className="sr-only">
+                                                                {t('risks.fields.cause_type')} {index + 1}
+                                                            </label>
+                                                            <select
+                                                                id={`${id}-type`}
+                                                                className="h-9 w-full max-w-xs rounded-md border border-input bg-background px-3 text-sm"
+                                                                value={types[index] ?? ''}
+                                                                aria-invalid={error(`cause_types.${index}`) ? true : undefined}
+                                                                onChange={(event) => form.setData('cause_types', items.map((_, i) => (i === index ? event.target.value : (types[i] ?? ''))))}
+                                                            >
+                                                                <option value="">{t('risks.help.cause_type_choose')}</option>
+                                                                <option value="C">{t('risks.help.cause_type_c')}</option>
+                                                                <option value="UC">{t('risks.help.cause_type_uc')}</option>
+                                                            </select>
+                                                            <FieldError id={`${id}-type-error`} message={error(`cause_types.${index}`)} />
+                                                        </div>
+                                                    )}
                                                 </div>
                                                 <Button
                                                     type="button"
@@ -197,7 +267,7 @@ export default function RiskForm({ risk, values, fromIncident, maxFactors, libra
                                                     size="icon"
                                                     className="text-destructive"
                                                     disabled={items.length <= 1}
-                                                    onClick={() => setItems(items.filter((_, i) => i !== index))}
+                                                    onClick={() => setItems(items.filter((_, i) => i !== index), types.filter((_, i) => i !== index))}
                                                 >
                                                     <Trash2 aria-hidden="true" />
                                                     <span className="sr-only">
@@ -210,7 +280,7 @@ export default function RiskForm({ risk, values, fromIncident, maxFactors, libra
                                 </ol>
                                 {items.length < maxFactors && (
                                     <div>
-                                        <Button type="button" variant="outline" size="sm" onClick={() => form.setData(property, [...items, ''])}>
+                                        <Button type="button" variant="outline" size="sm" onClick={() => setItems([...items, ''], property === 'causes' ? [...items.map((_, i) => types[i] ?? ''), ''] : undefined)}>
                                             <Plus aria-hidden="true" />
                                             {t(`risks.actions.add_${singular}`)}
                                         </Button>

@@ -22,6 +22,7 @@ return [
 
     'sections' => [
         'event' => 'Event',
+        'disruption' => 'Service disruption',
         'loss' => 'Loss',
         'follow_up' => 'Verification and links',
     ],
@@ -31,6 +32,10 @@ return [
         'title' => 'Event title',
         'description' => 'Description',
         'cause' => 'Cause',
+        'location' => 'Location',
+        'immediate_action' => 'Immediate action',
+        'disruption_hours' => 'Disruption (hours)',
+        'affected_customers' => 'Affected customers',
         'unit' => 'Work unit',
         'type' => 'Incident type',
         'category' => 'Risk category',
@@ -54,6 +59,10 @@ return [
 
     'help' => [
         'code' => 'The incident code is generated from the unit and the year discovered.',
+        'description' => 'Do not write the name of anyone suspected of being at fault.',
+        'location' => 'Optional. E.g. a street, village, or installation.',
+        'immediate_action' => 'Optional. What was done when the event happened.',
+        'disruption' => 'Leave empty if the service was not disrupted. Hours may use a decimal comma, e.g. 2,5.',
         'unit' => 'The unit where the event happened. One incident belongs to one unit.',
         'loss' => 'In rupiah. Dots for thousands and a comma for decimals are accepted, e.g. 1.500.000,50. Leave empty for zero. Net loss = actual loss − recovery.',
         'verifier' => 'A Risk Owner of this unit or a parent unit. Reporters cannot verify their own report.',

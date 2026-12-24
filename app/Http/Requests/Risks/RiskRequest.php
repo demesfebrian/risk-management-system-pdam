@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Risks;
 
+use App\Domain\Contexts\Support\ContextObjectives;
 use App\Domain\Risks\Data\RiskData;
 use App\Domain\Risks\Models\Risk;
+use App\Domain\Risks\Models\RiskCause;
 use App\Domain\Risks\Support\RiskFormOptions;
 use App\Domain\Users\Models\User;
 use Carbon\CarbonImmutable;
@@ -26,8 +28,20 @@ class RiskRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         // Baris kosong dibuang; bila semua kosong, satu baris disisakan agar pesan wajib isi tampil di sana.
+        // Penanda C/UC ikut dibuang bersama penyebabnya agar urutannya tetap sejajar.
+        $causes = [];
+        $types = [];
+        $rawTypes = (array) $this->input('cause_types', []);
+        foreach ((array) $this->input('causes', []) as $index => $cause) {
+            if (is_string($cause) && trim($cause) !== '') {
+                $causes[] = trim($cause);
+                $types[] = is_string($rawTypes[$index] ?? null) ? $rawTypes[$index] : '';
+            }
+        }
+
         $this->merge([
-            'causes' => self::trimList($this->input('causes')) ?: [''],
+            'causes' => $causes ?: [''],
+            'cause_types' => $types ?: [''],
             'impacts' => self::trimList($this->input('impacts')) ?: [''],
         ]);
     }
@@ -46,6 +60,9 @@ class RiskRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:5000'],
             'org_unit_id' => ['required', 'integer', Rule::in(RiskFormOptions::unitIds($this->actor(), $risk))],
             'risk_category_id' => ['required', 'integer', Rule::in(RiskFormOptions::categoryIds($risk))],
+            'process_area_id' => ['required', 'integer', Rule::in(RiskFormOptions::processAreaIds($risk))],
+            'public_health' => ['boolean'],
+            'risk_context_objective_id' => ['nullable', 'integer', Rule::in(ContextObjectives::ids($unitId, $risk))],
             'objective' => ['nullable', 'string', 'max:2000'],
             'sop_code' => ['nullable', 'string', 'max:50'],
             'sop_reference' => ['nullable', 'string', 'max:100'],
@@ -53,6 +70,8 @@ class RiskRequest extends FormRequest
             'identified_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
             'causes' => ['required', 'array', 'min:1', 'max:'.Risk::MAX_FACTORS],
             'causes.*' => ['required', 'string', 'max:1000'],
+            'cause_types' => ['required', 'array'],
+            'cause_types.*' => ['required', Rule::in(RiskCause::CONTROLLABILITY)],
             'impacts' => ['required', 'array', 'min:1', 'max:'.Risk::MAX_FACTORS],
             'impacts.*' => ['required', 'string', 'max:1000'],
             'incident' => ['nullable', 'integer'],
@@ -69,6 +88,11 @@ class RiskRequest extends FormRequest
             'description' => __('risks.fields.description'),
             'org_unit_id' => __('risks.fields.unit'),
             'risk_category_id' => __('risks.fields.category'),
+            'process_area_id' => __('risks.fields.process_area'),
+            'public_health' => __('risks.fields.public_health'),
+            'cause_types' => __('risks.fields.cause_type'),
+            'cause_types.*' => __('risks.fields.cause_type'),
+            'risk_context_objective_id' => __('risks.fields.context_objective'),
             'objective' => __('risks.fields.objective'),
             'sop_code' => __('risks.fields.sop_code'),
             'sop_reference' => __('risks.fields.sop_reference'),
@@ -97,6 +121,10 @@ class RiskRequest extends FormRequest
             impacts: array_values($validated['impacts']),
             sopCode: filled($validated['sop_code'] ?? null) ? trim($validated['sop_code']) : null,
             sopReference: filled($validated['sop_reference'] ?? null) ? trim($validated['sop_reference']) : null,
+            processAreaId: (int) $validated['process_area_id'],
+            publicHealth: $this->boolean('public_health'),
+            causeTypes: array_values($validated['cause_types']),
+            contextObjectiveId: filled($validated['risk_context_objective_id'] ?? null) ? (int) $validated['risk_context_objective_id'] : null,
         );
     }
 

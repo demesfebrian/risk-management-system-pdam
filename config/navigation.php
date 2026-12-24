@@ -15,12 +15,14 @@ return [
     [
         'title' => 'app.nav.section_risk',
         'items' => [
+            ['label' => 'app.nav.contexts', 'icon' => 'compass', 'route' => 'contexts.index', 'permission' => 'risks.view'],
             ['label' => 'app.nav.risks', 'icon' => 'shield-alert', 'route' => 'risks.index', 'permission' => 'risks.view'],
             ['label' => 'app.nav.assessments', 'icon' => 'clipboard-check', 'route' => 'assessments.index', 'permission' => 'assessments.view'],
             ['label' => 'app.nav.treatments', 'icon' => 'list-checks', 'route' => 'treatments.index', 'permission' => 'risks.view'],
             ['label' => 'app.nav.kri', 'icon' => 'gauge', 'route' => 'kri.index', 'permission' => 'risks.view'],
             ['label' => 'app.nav.incidents', 'icon' => 'siren', 'route' => 'incidents.index', 'permission' => 'incidents.view'],
             ['label' => 'app.nav.reports', 'icon' => 'file-chart-column', 'route' => 'reports.index', 'permission' => 'risks.view'],
+            ['label' => 'app.nav.team_reports', 'icon' => 'book-open-check', 'route' => 'team-reports.index', 'permission' => 'risks.view-all'],
         ],
     ],
     [

@@ -9,14 +9,18 @@ use App\Domain\Assessments\Models\RiskAssessment;
 use App\Domain\Attachments\Concerns\HasAttachments;
 use App\Domain\Attachments\Contracts\Attachable;
 use App\Domain\Audit\Concerns\Auditable;
+use App\Domain\Contexts\Models\RiskContextObjective;
 use App\Domain\Incidents\Models\Incident;
 use App\Domain\Kri\Models\RiskKri;
 use App\Domain\MasterData\Models\OrgUnit;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskPeriod;
 use App\Domain\Risks\Data\RiskFilters;
 use App\Domain\Risks\Enums\RiskStatus;
 use App\Domain\Risks\Policies\RiskPolicy;
+use App\Domain\Treatments\Enums\TreatmentResponse;
+use App\Domain\Treatments\Enums\TreatmentStatus;
 use App\Domain\Treatments\Models\RiskTreatment;
 use App\Domain\Users\Enums\Permission;
 use App\Domain\Users\Enums\Role;
@@ -37,6 +41,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * @property int $id
@@ -45,7 +50,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ?string $description
  * @property int $org_unit_id
  * @property int $risk_category_id
+ * @property ?int $process_area_id
+ * @property bool $public_health
+ * @property bool $needs_reassessment
  * @property ?string $objective
+ * @property ?int $risk_context_objective_id
  * @property ?string $sop_code
  * @property ?string $sop_reference
  * @property int $owner_id
@@ -56,6 +65,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon $updated_at
  * @property-read OrgUnit $orgUnit
  * @property-read RiskCategory $category
+ * @property-read ?RiskContextObjective $contextObjective
  * @property-read User $owner
  * @property-read User $creator
  * @property-read Collection<int, RiskCause> $causes
@@ -66,7 +76,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, Incident> $incidents
  * @property-read Collection<int, \App\Domain\Workflow\Models\Approval> $approvals
  */
-#[Fillable(['title', 'description', 'org_unit_id', 'risk_category_id', 'objective', 'sop_code', 'sop_reference', 'owner_id', 'identified_at'])]
+#[Fillable(['title', 'description', 'org_unit_id', 'risk_category_id', 'process_area_id', 'public_health', 'objective', 'risk_context_objective_id', 'sop_code', 'sop_reference', 'owner_id', 'identified_at'])]
 #[UseFactory(RiskFactory::class)]
 #[UsePolicy(RiskPolicy::class)]
 class Risk extends Model implements Approvable, Attachable
@@ -88,6 +98,8 @@ class Risk extends Model implements Approvable, Attachable
     {
         return [
             'identified_at' => 'immutable_date',
+            'public_health' => 'boolean',
+            'needs_reassessment' => 'boolean',
             'status' => RiskStatus::class,
         ];
     }
@@ -111,6 +123,36 @@ class Risk extends Model implements Approvable, Attachable
     public function category(): BelongsTo
     {
         return $this->belongsTo(RiskCategory::class, 'risk_category_id');
+    }
+
+    // Buku Pedoman v8 bagian 3.9: kategori tertentu dan risiko kesehatan masyarakat tidak boleh diterima.
+    public function acceptanceAllowed(): bool
+    {
+        $this->loadMissing('category.parent');
+
+        return ! $this->public_health && $this->category->effectiveAllowsAcceptance();
+    }
+
+    /**
+     * @return BelongsTo<ProcessArea, $this>
+     */
+    public function processArea(): BelongsTo
+    {
+        return $this->belongsTo(ProcessArea::class);
+    }
+
+    /**
+     * @return BelongsTo<RiskContextObjective, $this>
+     */
+    public function contextObjective(): BelongsTo
+    {
+        return $this->belongsTo(RiskContextObjective::class, 'risk_context_objective_id');
+    }
+
+    // Sasaran dari konteks dan teks lama tampil bersama agar isian sebelum modul konteks ada tidak hilang.
+    public function objectiveText(): ?string
+    {
+        return implode("\n", array_filter([$this->contextObjective?->summary(), $this->objective])) ?: null;
     }
 
     /**
@@ -275,6 +317,35 @@ class Risk extends Model implements Approvable, Attachable
     }
 
     /**
+     * FR-RT-10: masa berlaku penerimaan habis dan belum ada penanganan penggantinya, sehingga risiko perlu ditinjau.
+     *
+     * @param  Builder<Risk>  $query
+     */
+    public function scopeWithExpiredAcceptance(Builder $query, ?CarbonImmutable $today = null): void
+    {
+        $date = ($today ?? RiskTreatment::today())->toDateString();
+
+        $query->whereNotIn('risks.status', [RiskStatus::Closed, RiskStatus::Rejected])
+            ->whereHas('treatments', fn (Builder $expired) => $expired
+                ->where('response', TreatmentResponse::Accept)
+                ->where('status', TreatmentStatus::Approved)
+                ->where('valid_until', '<', $date)
+                // Mitigasi yang disetujui sesudahnya tetap dihitung sebagai tindak lanjut walau sudah selesai.
+                ->whereNotExists(fn (QueryBuilder $newer) => $newer->from('risk_treatments as newer')
+                    ->whereColumn('newer.risk_id', 'risk_treatments.risk_id')
+                    ->whereColumn('newer.id', '>', 'risk_treatments.id')
+                    ->where('newer.status', TreatmentStatus::Approved->value)
+                    ->where('newer.response', '!=', TreatmentResponse::Accept->value)))
+            ->whereDoesntHave('treatments', fn (Builder $covering) => $covering
+                ->where('status', TreatmentStatus::Approved)
+                ->where(fn (Builder $either) => $either
+                    ->where(fn (Builder $plan) => $plan->where('response', '!=', TreatmentResponse::Accept)->whereNull('completed_at'))
+                    ->orWhere(fn (Builder $valid) => $valid
+                        ->where('response', TreatmentResponse::Accept)
+                        ->where(fn (Builder $until) => $until->whereNull('valid_until')->orWhere('valid_until', '>=', $date)))));
+    }
+
+    /**
      * FR-RR-07: filter unit mencakup sub-unit dan filter kategori level 1 mencakup sub-kategorinya.
      *
      * @param  Builder<Risk>  $query
@@ -291,6 +362,7 @@ class Risk extends Model implements Approvable, Attachable
                 fn (Builder $inner) => $inner->where('risk_category_id', $categoryId)
                     ->orWhereIn('risk_category_id', RiskCategory::query()->where('parent_id', $categoryId)->select('id'))
             ))
+            ->when($filters->processAreaId, fn (Builder $query, int $areaId) => $query->where('process_area_id', $areaId))
             ->when($filters->status, fn (Builder $query, RiskStatus $status) => $query->where('status', $status));
     }
 }

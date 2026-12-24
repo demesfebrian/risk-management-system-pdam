@@ -21,9 +21,9 @@ import AppLayout from '@/layouts/app-layout';
 import type { Option, StatusValue } from '@/types';
 import { cn } from 'cn';
 
-type Values = { type: string; format: string; period: string; unit: string; category: string; from: string; to: string };
+type Values = { type: string; format: string; period: string; unit: string; category: string; process_area: string; from: string; to: string };
 
-type ReportTypeOption = Option & { description: string; usesPeriod: boolean; usesDateRange: boolean };
+type ReportTypeOption = Option & { description: string; usesPeriod: boolean; usesDateRange: boolean; usesMonitoringPresets: boolean };
 
 type ReportRow = { id: number; at: string | null; type: string; format: string; status: StatusValue; error: string | null; fileName: string; downloadUrl: string | null };
 
@@ -46,7 +46,7 @@ type ScheduleRow = {
 
 type Props = {
     values: Values;
-    options: { types: ReportTypeOption[]; formats: Option[]; periods: Option[]; units: Option[]; categories: Option[] };
+    options: { types: ReportTypeOption[]; formats: Option[]; periods: Option[]; units: Option[]; categories: Option[]; processAreas: Option[] };
     reports: ReportRow[];
     schedules: ScheduleRow[];
     scheduleOptions: { frequencies: Array<Option & { maxDay: number }>; limit: number };
@@ -79,9 +79,16 @@ export default function ReportIndex({ values, options, reports, schedules, sched
         form.post(urls.store, { preserveScroll: true });
     };
 
-    const optional = (key: 'unit' | 'category', allLabel: string, list: Option[]) => (aria: { id: string }) => (
+    const optional = (key: 'unit' | 'category' | 'process_area', allLabel: string, list: Option[]) => (aria: { id: string }) => (
         <SelectField {...aria} value={form.data[key] === '' ? ALL : form.data[key]} onChange={(value) => form.setData(key, value === ALL ? '' : value)} options={[{ value: ALL, label: allLabel }, ...list]} placeholder={allLabel} />
     );
+
+    const year = form.data.to.slice(0, 4);
+    const presets = [
+        { key: 'first_semester', from: `${year}-01-01`, to: `${year}-06-30` },
+        { key: 'second_semester', from: `${year}-07-01`, to: `${year}-12-31` },
+        { key: 'annual', from: `${year}-01-01`, to: `${year}-12-31` },
+    ];
 
     return (
         <AppLayout title={t('reports.title')}>
@@ -144,6 +151,23 @@ export default function ReportIndex({ values, options, reports, schedules, sched
                                 </Field>
                             )}
 
+                            {selected?.usesMonitoringPresets && year !== '' && (
+                                <div role="group" aria-label={t('reports.presets.label')} className="flex flex-wrap gap-2">
+                                    {presets.map((preset) => (
+                                        <Button
+                                            key={preset.key}
+                                            type="button"
+                                            size="sm"
+                                            variant={form.data.from === preset.from && form.data.to === preset.to ? 'default' : 'outline'}
+                                            aria-pressed={form.data.from === preset.from && form.data.to === preset.to}
+                                            onClick={() => form.setData((data) => ({ ...data, from: preset.from, to: preset.to }))}
+                                        >
+                                            {t(`reports.presets.${preset.key}`, { year })}
+                                        </Button>
+                                    ))}
+                                </div>
+                            )}
+
                             {selected?.usesDateRange && (
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <Field id="report-from" label={t('reports.fields.from')} required error={form.errors.from}>
@@ -160,6 +184,9 @@ export default function ReportIndex({ values, options, reports, schedules, sched
                             </Field>
                             <Field id="report-category" label={t('reports.fields.category')} error={form.errors.category}>
                                 {optional('category', t('reports.filters.all_categories'), options.categories)}
+                            </Field>
+                            <Field id="report-process-area" label={t('reports.fields.process_area')} error={form.errors.process_area}>
+                                {optional('process_area', t('reports.filters.all_process_areas'), options.processAreas)}
                             </Field>
 
                             <p className="text-sm text-muted-foreground">{t('reports.data_scope')}</p>

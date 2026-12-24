@@ -8,6 +8,7 @@ use App\Domain\Risks\Enums\RiskStatus;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Treatments\Enums\TreatmentStatus;
 use App\Domain\Treatments\Models\RiskTreatment;
+use App\Domain\Treatments\Support\OpinionGivers;
 use App\Domain\Users\Enums\Permission;
 use App\Domain\Users\Models\User;
 use App\Domain\Workflow\Policies\AuthorizesWorkflow;
@@ -23,9 +24,18 @@ class RiskTreatmentPolicy
         return $actor->can(Permission::RisksView->value);
     }
 
+    // Anggota pengganti dari unit lain hanya melihat penerimaan yang ia nilai, bukan seluruh data unit itu.
     public function view(User $actor, RiskTreatment $treatment): bool
     {
-        return $actor->can('view', $treatment->risk);
+        return $actor->can('view', $treatment->risk)
+            || $this->giveOpinion($actor, $treatment)
+            || $treatment->opinions()->where('user_id', $actor->id)->exists();
+    }
+
+    // FR-RT-08: pendapat diberikan sekali per pengajuan, dan tidak oleh Ketua Tim MR atas risiko unitnya sendiri.
+    public function giveOpinion(User $actor, RiskTreatment $treatment): bool
+    {
+        return $treatment->awaitsOpinion() && OpinionGivers::allows($actor, $treatment);
     }
 
     // Rencana mitigasi diinput maker unit risiko (Risk Officer); risiko yang ditolak atau ditutup tidak dimitigasi.

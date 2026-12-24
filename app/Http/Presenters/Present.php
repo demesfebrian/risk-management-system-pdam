@@ -129,7 +129,7 @@ final class Present
 
         foreach ($likelihoods as $likelihood) {
             foreach ($impacts as $impact) {
-                $score = $likelihood->value * $impact->value;
+                $score = $matrix->scoreFor($likelihood->value, $impact->value) ?? 0;
                 $level = $matrix->levelForScore($score);
                 $cells[$likelihood->value.':'.$impact->value] = [
                     'score' => $score,

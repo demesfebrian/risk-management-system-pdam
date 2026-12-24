@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Notifications\Actions;
 
 use App\Domain\Assessments\Models\RiskAssessment;
+use App\Domain\Contexts\Models\RiskContext;
 use App\Domain\Incidents\Models\Incident;
 use App\Domain\Kri\Models\RiskKri;
 use App\Domain\MasterData\Models\OrgUnit;
@@ -34,6 +35,7 @@ class EscalateStaleApprovalsAction
      * @var list<class-string<Model&Approvable>>
      */
     private const array DOCUMENTS = [
+        RiskContext::class,
         Risk::class,
         RiskAssessment::class,
         RiskTreatment::class,
@@ -108,7 +110,11 @@ class EscalateStaleApprovalsAction
             ->where('to_status', WorkflowState::Submitted->value)
             ->reorder('id', 'desc')
             ->value('created_at') ?? $document->getAttribute('updated_at');
+        $since = CarbonImmutable::parse($at);
 
-        return CarbonImmutable::parse($at);
+        // Waktu tunggu Direksi baru dihitung sejak pendapat diberikan (FR-RT-08).
+        $opinionAt = $document instanceof RiskTreatment ? $document->opinion?->created_at : null;
+
+        return $opinionAt !== null && $opinionAt->greaterThan($since) ? CarbonImmutable::instance($opinionAt) : $since;
     }
 }

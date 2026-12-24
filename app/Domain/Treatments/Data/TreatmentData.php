@@ -17,6 +17,10 @@ final readonly class TreatmentData
         public ?CarbonImmutable $dueDate,
         public ?string $budget,
         public ?string $expectedOutput,
+        public ?CarbonImmutable $validUntil = null,
+        public ?string $optionsConsidered = null,
+        public ?string $ongoingControls = null,
+        public ?string $monitoredKris = null,
     ) {
     }
 
@@ -35,6 +39,10 @@ final readonly class TreatmentData
                 'due_date' => null,
                 'budget' => null,
                 'expected_output' => null,
+                'valid_until' => $this->validUntil?->toDateString(),
+                'options_considered' => $this->optionsConsidered,
+                'ongoing_controls' => $this->ongoingControls,
+                'monitored_kris' => $this->monitoredKris,
             ];
         }
 
@@ -46,6 +54,10 @@ final readonly class TreatmentData
             'due_date' => $this->dueDate?->toDateString(),
             'budget' => $this->budget,
             'expected_output' => $this->expectedOutput,
+            'valid_until' => null,
+            'options_considered' => null,
+            'ongoing_controls' => null,
+            'monitored_kris' => null,
         ];
     }
 }

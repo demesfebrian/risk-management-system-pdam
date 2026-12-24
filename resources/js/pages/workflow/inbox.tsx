@@ -10,13 +10,14 @@ import AppLayout from '@/layouts/app-layout';
 
 type InboxRow = { key: string; type: string; title: string; unit: string; href: string; since: string | null };
 
-type Props = { awaiting: InboxRow[]; returned: InboxRow[] };
+type Props = { awaiting: InboxRow[]; opinions: InboxRow[]; returned: InboxRow[] };
 
 // FR-WF-04: yang paling lama menunggu tampil paling atas.
-export default function InboxPage({ awaiting, returned }: Props) {
+export default function InboxPage({ awaiting, opinions, returned }: Props) {
     const { t } = useTranslation();
     const sections = [
         { key: 'awaiting', rows: awaiting },
+        { key: 'opinions', rows: opinions },
         { key: 'returned', rows: returned },
     ].filter((section) => section.rows.length > 0);
 

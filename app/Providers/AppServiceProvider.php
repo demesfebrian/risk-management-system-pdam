@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Domain\Assessments\Models\RiskAssessment;
+use App\Domain\Contexts\Models\RiskContext;
 use App\Domain\Incidents\Models\Incident;
 use App\Domain\Kri\Models\RiskKri;
 use App\Domain\Notifications\Listeners\EscalateSubmittedIncident;
 use App\Domain\Notifications\Listeners\SendWorkflowNotifications;
+use App\Domain\Reports\Models\TeamReport;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Treatments\Models\RiskTreatment;
 use App\Domain\Treatments\Models\TreatmentExtension;
@@ -34,12 +36,14 @@ class AppServiceProvider extends ServiceProvider
         // Alias tetap untuk relasi polimorfik (lampiran, persetujuan) agar data tidak bergantung pada nama class PHP.
         Relation::morphMap([
             'risk' => Risk::class,
+            'risk_context' => RiskContext::class,
             'risk_assessment' => RiskAssessment::class,
             'risk_treatment' => RiskTreatment::class,
             'treatment_progress_update' => TreatmentProgressUpdate::class,
             'treatment_extension' => TreatmentExtension::class,
             'risk_kri' => RiskKri::class,
             'incident' => Incident::class,
+            'team_report' => TeamReport::class,
         ]);
 
         // Listener di app/Domain tidak ikut event discovery Laravel, jadi didaftarkan di sini.

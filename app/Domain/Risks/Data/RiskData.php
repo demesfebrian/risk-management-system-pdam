@@ -11,6 +11,7 @@ final readonly class RiskData
     /**
      * @param  list<string>  $causes
      * @param  list<string>  $impacts
+     * @param  list<?string>  $causeTypes  C atau UC per penyebab, urutannya sama dengan $causes
      */
     public function __construct(
         public string $title,
@@ -24,6 +25,10 @@ final readonly class RiskData
         public array $impacts,
         public ?string $sopCode = null,
         public ?string $sopReference = null,
+        public ?int $processAreaId = null,
+        public array $causeTypes = [],
+        public bool $publicHealth = false,
+        public ?int $contextObjectiveId = null,
     ) {
     }
 
@@ -37,7 +42,10 @@ final readonly class RiskData
             'description' => $this->description,
             'org_unit_id' => $this->orgUnitId,
             'risk_category_id' => $this->categoryId,
+            'process_area_id' => $this->processAreaId,
+            'public_health' => $this->publicHealth,
             'objective' => $this->objective,
+            'risk_context_objective_id' => $this->contextObjectiveId,
             'sop_code' => $this->sopCode,
             'sop_reference' => $this->sopReference,
             'owner_id' => $this->ownerId,
@@ -46,13 +54,14 @@ final readonly class RiskData
     }
 
     /**
-     * @return array{title: string, description: ?string, org_unit_id: int, risk_category_id: int, objective: ?string, sop_code: ?string, sop_reference: ?string, owner_id: int, identified_at: string, causes: list<string>, impacts: list<string>}
+     * @return array<string, mixed>
      */
     public function toPayload(): array
     {
         return [
             ...$this->toAttributes(),
             'causes' => $this->causes,
+            'cause_types' => $this->causeTypes,
             'impacts' => $this->impacts,
         ];
     }
@@ -74,6 +83,10 @@ final readonly class RiskData
             impacts: array_values(array_map('strval', (array) $payload['impacts'])),
             sopCode: isset($payload['sop_code']) ? (string) $payload['sop_code'] : null,
             sopReference: isset($payload['sop_reference']) ? (string) $payload['sop_reference'] : null,
+            processAreaId: isset($payload['process_area_id']) ? (int) $payload['process_area_id'] : null,
+            causeTypes: array_values(array_map(fn ($type): ?string => $type === null || $type === '' ? null : (string) $type, (array) ($payload['cause_types'] ?? []))),
+            publicHealth: (bool) ($payload['public_health'] ?? false),
+            contextObjectiveId: isset($payload['risk_context_objective_id']) ? (int) $payload['risk_context_objective_id'] : null,
         );
     }
 }

@@ -6,10 +6,13 @@ namespace App\Http\Controllers;
 
 use App\Domain\Assessments\Enums\ScoreType;
 use App\Domain\Assessments\Models\RiskAssessment;
+use App\Domain\Contexts\Models\RiskContextObjective;
+use App\Domain\Contexts\Support\ContextObjectives;
 use App\Domain\Incidents\Actions\LinkIncidentRiskAction;
 use App\Domain\Incidents\Models\Incident;
 use App\Domain\Kri\Models\RiskKri;
 use App\Domain\MasterData\Exceptions\PeriodClosedException;
+use App\Domain\MasterData\Models\ProcessArea;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\MasterData\Models\RiskTemplate;
 use App\Domain\Risks\Actions\CreateRiskAction;
@@ -50,12 +53,13 @@ class RiskController extends Controller
         $risks = Risk::query()
             ->visibleTo($user)
             ->filtered(RiskFilters::fromInput(...array_values($filters)))
-            ->with(['orgUnit', 'category', 'owner'])
+            ->with(['orgUnit', 'category', 'processArea', 'owner'])
             ->orderByDesc('identified_at')
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
+        $expiredIds = Risk::query()->whereKey($risks->getCollection()->modelKeys())->withExpiredAcceptance()->pluck('id')->all();
 
         return Inertia::render('risks/index', [
             'pageTranslations' => Translations::groups(self::TRANSLATIONS),
@@ -64,6 +68,8 @@ class RiskController extends Controller
                 'units' => Present::unitFilterOptions($user),
                 'categories' => $this->categoryOptions(RiskCategory::query()->topLevel()->with(['children' => fn ($query) => $query->orderBy('code')])->orderBy('code')->get()),
                 'statuses' => Present::options(RiskStatus::cases()),
+                'processAreas' => ProcessArea::query()->orderBy('name')->get()
+                    ->map(fn (ProcessArea $area): array => ['value' => (string) $area->id, 'label' => $area->name])->all(),
             ],
             'risks' => [
                 'data' => $risks->getCollection()->map(fn (Risk $risk): array => [
@@ -74,9 +80,12 @@ class RiskController extends Controller
                     'href' => route('risks.show', $risk),
                     'unit' => $risk->orgUnit->name,
                     'category' => $risk->category->code.' · '.$risk->category->name,
+                    'processArea' => $risk->processArea?->name,
                     'owner' => $risk->owner->name,
                     'identifiedAt' => Present::date($risk->identified_at),
                     'status' => Present::status($risk->status),
+                    'needsReassessment' => $risk->needs_reassessment,
+                    'acceptanceExpired' => in_array($risk->id, $expiredIds, true),
                 ])->all(),
                 'meta' => Present::pagination($risks),
             ],
@@ -117,12 +126,16 @@ class RiskController extends Controller
             'description' => '',
             'org_unit_id' => '',
             'risk_category_id' => '',
+            'process_area_id' => '',
+            'public_health' => false,
+            'risk_context_objective_id' => '',
             'objective' => '',
             'sop_code' => '',
             'sop_reference' => '',
             'owner_id' => '',
             'identified_at' => now(config('app.display_timezone'))->toDateString(),
             'causes' => [''],
+            'cause_types' => [''],
             'impacts' => [''],
             'incident' => null,
         ];
@@ -143,6 +156,7 @@ class RiskController extends Controller
                 'risk_category_id' => (string) $incident->risk_category_id,
                 'identified_at' => $incident->discovered_at->toDateString(),
                 'causes' => [$incident->cause],
+                'cause_types' => [''],
                 'incident' => $incident->id,
             ];
             if (in_array($incident->org_unit_id, RiskFormOptions::unitIds($user), true)) {
@@ -179,11 +193,11 @@ class RiskController extends Controller
         Gate::authorize('view', $risk);
         $user = $this->actor($request);
 
-        $risk->load(['orgUnit', 'category.parent', 'owner', 'creator', 'causes', 'impacts', 'treatments.pic', 'kris.kri', 'kris.latestValue', 'kris.risk', 'incidents']);
+        $risk->load(['orgUnit', 'category.parent', 'processArea', 'contextObjective.context.period', 'owner', 'creator', 'causes', 'impacts', 'treatments.pic', 'kris.kri', 'kris.latestValue', 'kris.risk', 'incidents']);
 
         // FR-RR-08: riwayat skor per periode, terbaru di atas.
         $assessments = $risk->assessments()
-            ->with(['period', 'scores'])
+            ->with(['period', 'matrix', 'scores'])
             ->get()
             ->each(fn (RiskAssessment $assessment) => $assessment->setRelation('risk', $risk))
             ->sortByDesc(fn (RiskAssessment $assessment): string => $assessment->period->start_date->toDateString())
@@ -199,6 +213,14 @@ class RiskController extends Controller
                 'unit' => $risk->orgUnit->code.' · '.$risk->orgUnit->name,
                 'categoryParent' => $risk->category->parent?->name,
                 'category' => $risk->category->code.' · '.$risk->category->name,
+                'processArea' => $risk->processArea?->name,
+                'publicHealth' => $risk->public_health,
+                'acceptanceAllowed' => $risk->acceptanceAllowed(),
+                'contextObjective' => $risk->contextObjective === null ? null : [
+                    'summary' => $risk->contextObjective->summary(),
+                    'period' => $risk->contextObjective->context->period->name,
+                    'href' => route('contexts.show', $risk->contextObjective->context),
+                ],
                 'objective' => $risk->objective,
                 'sopCode' => $risk->sop_code,
                 'sopReference' => $risk->sop_reference,
@@ -207,7 +229,10 @@ class RiskController extends Controller
                 'creator' => $risk->creator->name,
                 'createdAt' => Present::dateTime($risk->created_at),
                 'status' => Present::status($risk->status),
+                'needsReassessment' => $risk->needs_reassessment,
+                'acceptanceExpired' => Risk::query()->whereKey($risk->id)->withExpiredAcceptance()->exists(),
                 'causes' => $risk->causes->pluck('description')->all(),
+                'causeTypes' => $risk->causes->map(fn ($cause): ?string => $cause->controllability)->all(),
                 'impacts' => $risk->impacts->pluck('description')->all(),
             ],
             'scoreTypes' => array_map(fn (ScoreType $type): array => ['value' => $type->value, 'label' => $type->label()], ScoreType::cases()),
@@ -215,6 +240,7 @@ class RiskController extends Controller
                 'id' => $assessment->id,
                 'href' => route('assessments.show', $assessment),
                 'period' => $assessment->period->name,
+                'matrix' => $assessment->matrix->name,
                 'exceedsAppetite' => $assessment->exceedsAppetite(),
                 'scores' => array_combine(
                     array_map(fn (ScoreType $type): string => $type->value, ScoreType::cases()),
@@ -256,12 +282,16 @@ class RiskController extends Controller
             'description' => (string) $risk->description,
             'org_unit_id' => (string) $risk->org_unit_id,
             'risk_category_id' => (string) $risk->risk_category_id,
+            'process_area_id' => (string) $risk->process_area_id,
+            'public_health' => $risk->public_health,
+            'risk_context_objective_id' => (string) $risk->risk_context_objective_id,
             'objective' => (string) $risk->objective,
             'sop_code' => (string) $risk->sop_code,
             'sop_reference' => (string) $risk->sop_reference,
             'owner_id' => (string) $risk->owner_id,
             'identified_at' => $risk->identified_at->toDateString(),
             'causes' => $risk->causes->pluck('description')->values()->all() ?: [''],
+            'cause_types' => $risk->causes->map(fn ($cause): string => (string) $cause->controllability)->values()->all() ?: [''],
             'impacts' => $risk->impacts->pluck('description')->values()->all() ?: [''],
             'incident' => null,
         ]);
@@ -307,6 +337,15 @@ class RiskController extends Controller
                 ->all();
         }
 
+        $unitIds = array_map(fn (array $row): int => $row['unit']->id, $units);
+        $objectives = [];
+        foreach (ContextObjectives::forUnits($unitIds, $risk) as $unitId => $list) {
+            $objectives[(string) $unitId] = $list->map(fn (RiskContextObjective $objective): array => [
+                'value' => (string) $objective->id,
+                'label' => $objective->summary().' · '.$objective->context->period->name,
+            ])->values()->all();
+        }
+
         return Inertia::render('risks/form', [
             'pageTranslations' => Translations::groups(['risks', 'master-data', 'incidents']),
             'risk' => $risk === null ? null : ['code' => $risk->code, 'title' => $risk->title],
@@ -329,8 +368,11 @@ class RiskController extends Controller
                     'depth' => $row['depth'],
                 ], $units),
                 'categories' => $this->categoryOptions(RiskFormOptions::categories($risk)),
+                'processAreas' => RiskFormOptions::processAreas($risk)->map(fn ($area): array => ['value' => (string) $area->id, 'label' => $area->name])->all(),
                 'owners' => $owners,
+                'objectives' => (object) $objectives,
             ],
+            'unitsWithContext' => ContextObjectives::approvedContexts($unitIds)->keys()->map(fn (int $id): string => (string) $id)->values()->all(),
             'urls' => [
                 'submit' => $risk === null ? route('risks.store') : route('risks.update', $risk),
                 'cancel' => $risk === null ? route('risks.index') : route('risks.show', $risk),
@@ -356,7 +398,7 @@ class RiskController extends Controller
     }
 
     /**
-     * @return array{search: string, unit: string, category: string, status: string}
+     * @return array{search: string, unit: string, category: string, status: string, process_area: string}
      */
     private function filterInput(Request $request): array
     {
@@ -365,6 +407,7 @@ class RiskController extends Controller
             'unit' => $request->string('unit')->toString(),
             'category' => $request->string('category')->toString(),
             'status' => $request->string('status')->toString(),
+            'process_area' => $request->string('process_area')->toString(),
         ];
     }
 

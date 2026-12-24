@@ -46,7 +46,7 @@ export default function KriImport({ maxRows, rules, report, failure, summary, ur
             <PageHeader title={t('kri.import.title')} description={t('kri.import.subtitle', { max: maxRows })} crumbs={[{ label: t('kri.title'), href: urls.kri }, { label: t('kri.import.title') }]} />
 
             <div className="grid gap-6 lg:grid-cols-12">
-                <div className="grid content-start gap-6 lg:col-span-5">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-5">
                     <SectionCard title={t('kri.import.steps.template_title')}>
                         <CardContent className="grid gap-4 py-4">
                             <p className="text-sm text-muted-foreground">{t('kri.import.steps.template_help')}</p>
@@ -78,7 +78,7 @@ export default function KriImport({ maxRows, rules, report, failure, summary, ur
                     </SectionCard>
                 </div>
 
-                <div className="grid content-start gap-6 lg:col-span-7">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 lg:col-span-7">
                     {report && report.total > 0 && (
                         <div role="alert">
                             <SectionCard title={<span className="text-destructive">{t('kri.import.report.title')}</span>}>

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Attachments\Actions\StoreAttachmentAction;
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\MasterData\Models\OrgUnit;
 use App\Domain\MasterData\Models\RiskCategory;
 use App\Domain\Risks\Actions\DeleteRiskAction;
@@ -244,6 +245,27 @@ it('copies verified progress to the plan and completes it at 100% (FR-RT-03)', f
         ->and($treatment->progressStatus())->toBe(TreatmentProgressStatus::Completed)
         ->and($this->officer->can('addProgress', $treatment))->toBeFalse()
         ->and($this->officer->can('requestExtension', $treatment))->toBeFalse();
+});
+
+it('stores realization, constraints and follow-up and records them in the audit trail (Formulir D.5)', function () {
+    $treatment = approvedTreatment($this);
+    $old = app(CreateProgressUpdateAction::class)->execute($treatment, 10, 'Catatan lama', $this->officer);
+
+    // Update yang dibuat sebelum kolom ini ada tetap terbuka dengan isian kosong.
+    $this->actingAs($this->officer)->get(route('treatments.progress.show', $old))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('update.realization', null)->where('update.obstacles', null)->where('update.followUp', null));
+
+    $this->put(route('treatments.progress.update', $old), ['progress' => 20, 'note' => 'Catatan', 'realization' => 'Terpasang 300 m', 'obstacles' => 'Izin galian', 'follow_up' => 'Surat ke dinas'])->assertSessionHasNoErrors();
+    $log = AuditLog::query()->where('auditable_type', 'treatment_progress_update')->where('event', 'updated')->latest('id')->firstOrFail();
+
+    expect($old->fresh()->only(['realization', 'obstacles', 'follow_up']))->toBe(['realization' => 'Terpasang 300 m', 'obstacles' => 'Izin galian', 'follow_up' => 'Surat ke dinas'])
+        ->and($log->new_values)->toMatchArray(['realization' => 'Terpasang 300 m', 'obstacles' => 'Izin galian', 'follow_up' => 'Surat ke dinas']);
+
+    foreach (['id', 'en'] as $locale) {
+        foreach (['realization', 'obstacles', 'follow_up'] as $field) {
+            expect(trans('treatments.fields.'.$field, locale: $locale))->not->toBe('treatments.fields.'.$field);
+        }
+    }
 });
 
 it('does not change the plan progress when an update is returned or rejected', function () {

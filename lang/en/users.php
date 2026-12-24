@@ -23,6 +23,7 @@ return [
         'direksi' => 'Board of Directors',
         'dewan-pengawas' => 'Supervisory Board',
         'spi' => 'Internal Audit (SPI)',
+        'ketua-tim-mr' => 'Head of the Risk Management Team',
     ],
 
     'fields' => [
