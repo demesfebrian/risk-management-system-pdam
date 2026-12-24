@@ -290,6 +290,7 @@ it('prints the approval record without signature lines (FR-CTX-04)', function ()
     approveContext($this, $context);
     expect($render())->not->toContain('DRAFT - ')
         ->toContain(__('contexts.pdf.electronic'), $this->owner->username, __('users.roles.risk-owner'), 'Triwulan I 2027')
+        ->toContain(__('contexts.pdf.matrix'), __('contexts.pdf.printed_at'))
         ->not->toContain('(....');
 
     $response = $this->actingAs($this->officer)->get(route('contexts.pdf', $context))->assertOk()->assertHeader('content-type', 'application/pdf');

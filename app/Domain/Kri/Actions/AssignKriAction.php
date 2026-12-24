@@ -13,7 +13,7 @@ use LogicException;
 
 class AssignKriAction
 {
-    public function execute(Risk $risk, Kri $kri, ?string $yellow, ?string $red, User $creator): RiskKri
+    public function execute(Risk $risk, Kri $kri, ?string $yellow, ?string $red, User $creator, ?int $responsibleId = null): RiskKri
     {
         if (in_array($risk->status, [RiskStatus::Closed, RiskStatus::Rejected], true)) {
             throw new LogicException("Risiko {$risk->code} sudah ditutup atau ditolak sehingga tidak dipantau.");
@@ -29,7 +29,7 @@ class AssignKriAction
 
         EnsureValidThresholds::check($kri->direction, $yellow, $red);
 
-        $riskKri = new RiskKri(['yellow_threshold' => $yellow, 'red_threshold' => $red]);
+        $riskKri = new RiskKri(['yellow_threshold' => $yellow, 'red_threshold' => $red, 'responsible_id' => $responsibleId]);
         $riskKri->risk()->associate($risk);
         $riskKri->kri()->associate($kri);
         $riskKri->created_by = $creator->id;

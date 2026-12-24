@@ -30,6 +30,8 @@
         <tr><th>{{ __('master-data.org_units.title') }}</th><td>{{ $risk->orgUnit->name }}</td></tr>
         <tr><th>{{ __('treatments.pdf.category') }}</th><td>{{ $risk->category->name }}</td></tr>
         <tr><th>{{ __('treatments.fields.residual') }}</th><td>{{ $residual ?? __('treatments.pdf.empty') }}</td></tr>
+        <tr><th>{{ __('treatments.pdf.matrix') }}</th><td>{{ $matrix ?? '-' }}</td></tr>
+        <tr><th>{{ __('treatments.pdf.data_status') }}</th><td>{{ $treatment->status->label() }}</td></tr>
         <tr><th>{{ __('treatments.pdf.reason') }}</th><td class="text">{{ $treatment->action_plan }}</td></tr>
         <tr><th>{{ __('treatments.fields.options_considered') }}</th><td class="text">{{ $treatment->options_considered ?? __('treatments.pdf.empty') }}</td></tr>
         <tr><th>{{ __('treatments.fields.ongoing_controls') }}</th><td class="text">{{ $treatment->ongoing_controls ?? __('treatments.pdf.empty') }}</td></tr>

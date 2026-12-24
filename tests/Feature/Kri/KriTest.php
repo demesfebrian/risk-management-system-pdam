@@ -326,3 +326,37 @@ it('removes draft KRIs when a draft risk is deleted', function () {
 
     expect(RiskKri::count())->toBe(0)->and(Risk::count())->toBe(0);
 });
+
+it('names the person responsible and falls back to the Risk Owner (Formulir D.6)', function () {
+    $collector = userWithRole(Role::RiskOfficer, ['name' => 'Sari Pengumpul']);
+    $collector->orgUnits()->attach($this->unit);
+    $outsider = userWithRole(Role::RiskOfficer);
+    $outsider->orgUnits()->attach(OrgUnit::factory()->create());
+    $payload = ['yellow_threshold' => '25', 'red_threshold' => '30'];
+
+    $this->actingAs($this->officer)->get(route('risks.kri.create', $this->risk))
+        ->assertInertia(fn (Assert $page) => $page->where('owner', 'Budi Owner')->where('values.responsible_id', '')->has('responsibles', 3));
+    $this->actingAs($this->officer)->post(route('risks.kri.store', $this->risk), [...$payload, 'kri_id' => (string) $this->nrw->id, 'responsible_id' => (string) $outsider->id])
+        ->assertSessionHasErrors('responsible_id');
+    $this->actingAs($this->officer)->post(route('risks.kri.store', $this->risk), [...$payload, 'kri_id' => (string) $this->nrw->id, 'responsible_id' => ''])->assertSessionHasNoErrors();
+
+    $riskKri = RiskKri::sole();
+    $shown = fn (string $name, bool $isOwner) => $this->actingAs($this->officer)->get(route('kri.show', $riskKri))
+        ->assertInertia(fn (Assert $page) => $page->where('riskKri.responsible', $name)->where('riskKri.responsibleIsOwner', $isOwner));
+    expect($riskKri->responsible_id)->toBeNull();
+    $shown('Budi Owner', true);
+
+    $this->actingAs($this->officer)->put(route('kri.update', $riskKri), [...$payload, 'responsible_id' => (string) $collector->id])->assertSessionHasNoErrors();
+    $shown('Sari Pengumpul', false);
+
+    $log = AuditLog::where('auditable_type', 'risk_kri')->where('event', 'updated')->sole();
+    expect($log->old_values['responsible_id'])->toBeNull()
+        ->and($log->new_values['responsible_id'])->toBe($collector->id);
+});
+
+it('keeps the person responsible of an approved KRI until it is revised (BR-04)', function () {
+    $riskKri = approvedKri($this);
+
+    $this->actingAs($this->officer)->put(route('kri.update', $riskKri), ['yellow_threshold' => '25', 'red_threshold' => '30', 'responsible_id' => (string) $this->officer->id])->assertForbidden();
+    expect($riskKri->fresh()->responsible_id)->toBeNull();
+});

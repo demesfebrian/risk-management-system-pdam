@@ -16,6 +16,7 @@ use App\Domain\Reports\Data\ReportFilters;
 use App\Domain\Reports\Data\ReportSection;
 use App\Domain\Reports\Enums\ColumnType;
 use App\Domain\Reports\Enums\ReportType;
+use App\Domain\Reports\Support\ApprovalRecords;
 use App\Domain\Reports\Support\ReportMeta;
 use App\Domain\Reports\Support\ReportScope;
 use App\Domain\Risks\Enums\RiskStatus;
@@ -32,6 +33,7 @@ class BuildRiskRegisterReportAction
         $period = RiskPeriod::findOrFail($filters->periodId);
         $rows = [];
         $matrices = [];
+        $documents = ['risk' => [], 'risk_assessment' => []];
 
         ReportScope::risks(Risk::query(), $user, $filters)
             ->where('status', RiskStatus::Approved)
@@ -49,14 +51,16 @@ class BuildRiskRegisterReportAction
             ])
             ->orderBy('code')
             ->lazy(200)
-            ->each(function (Risk $risk) use (&$rows, &$matrices): void {
+            ->each(function (Risk $risk) use (&$rows, &$matrices, &$documents): void {
                 $assessment = $risk->assessments->first();
+                $documents['risk'][] = $risk->id;
                 $inherent = $assessment?->score(ScoreType::Inherent);
                 $residual = $assessment?->score(ScoreType::Residual);
                 $appetite = $risk->category->effectiveAppetite();
                 $parent = $risk->category->parent;
                 if ($assessment !== null) {
                     $matrices[$assessment->risk_matrix_id] = $assessment->matrix->name;
+                    $documents['risk_assessment'][] = $assessment->id;
                 }
 
                 $rows[] = [
@@ -113,7 +117,7 @@ class BuildRiskRegisterReportAction
             note: __('reports.register.note'),
         );
 
-        return new ReportDocument(ReportType::RiskRegister, ReportType::RiskRegister->label(), ReportMeta::for(ReportType::RiskRegister, $user, $filters, array_values($matrices)), [$section]);
+        return new ReportDocument(ReportType::RiskRegister, ReportType::RiskRegister->label(), ReportMeta::for(ReportType::RiskRegister, $user, $filters, array_values($matrices)), [$section, ApprovalRecords::section($documents)]);
     }
 
     public static function level(?RiskAssessmentScore $score): ?ReportCell

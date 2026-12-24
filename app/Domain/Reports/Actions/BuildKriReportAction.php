@@ -13,6 +13,7 @@ use App\Domain\Reports\Data\ReportFilters;
 use App\Domain\Reports\Data\ReportSection;
 use App\Domain\Reports\Enums\ColumnType;
 use App\Domain\Reports\Enums\ReportType;
+use App\Domain\Reports\Support\ApprovalRecords;
 use App\Domain\Reports\Support\ReportMeta;
 use App\Domain\Reports\Support\ReportScope;
 use App\Domain\Users\Models\User;
@@ -27,7 +28,7 @@ class BuildKriReportAction
         $riskKris = RiskKri::query()
             ->where('status', RiskKriStatus::Approved)
             ->whereHas('risk', fn (Builder $risk) => ReportScope::risks($risk, $user, $filters))
-            ->with(['kri', 'risk.orgUnit', 'latestValue'])
+            ->with(['kri', 'risk.orgUnit', 'risk.owner', 'responsible', 'latestValue'])
             ->get()
             ->sortBy([fn (RiskKri $a, RiskKri $b): int => strcmp($a->risk->code, $b->risk->code), fn (RiskKri $a, RiskKri $b): int => strcmp($a->kri->code, $b->kri->code)])
             ->values();
@@ -55,6 +56,7 @@ class BuildKriReportAction
                 $latest?->value,
                 $latest !== null ? $frequency->periodLabel($latest->period_start) : null,
                 $latest !== null ? $latest->status->label() : __('dashboard.kri.status.no_value'),
+                $riskKri->responsibleUser()->name,
             ];
 
             $values = $riskKri->values()->reorder('period_start', 'desc')->limit($trendPeriods)->get()->reverse();
@@ -92,6 +94,7 @@ class BuildKriReportAction
                     new ReportColumn(__('reports.columns.latest_value'), ColumnType::Decimal, 12),
                     new ReportColumn(__('reports.columns.period'), width: 14),
                     new ReportColumn(__('reports.columns.status'), width: 14),
+                    new ReportColumn(__('kri.fields.responsible'), width: 20),
                 ],
                 rows: $rows,
             ),
@@ -107,6 +110,8 @@ class BuildKriReportAction
                 rows: $trend,
             ),
         ];
+
+        $sections[] = ApprovalRecords::section(['risk_kri' => array_values($riskKris->pluck('id')->all())]);
 
         return new ReportDocument(ReportType::Kri, ReportType::Kri->label(), ReportMeta::for(ReportType::Kri, $user, $filters), $sections);
     }

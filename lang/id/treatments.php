@@ -124,6 +124,8 @@ return [
         'draft' => 'DRAFT: belum disetujui. Status saat dicetak: :status.',
         'printed_at' => 'Dicetak',
         'risk' => 'Kode dan judul risiko',
+        'matrix' => 'Matriks penilaian',
+        'data_status' => 'Status data',
         'category' => 'Kategori',
         'reason' => 'Alasan penerimaan',
         'statement' => 'Pernyataan',

@@ -17,6 +17,7 @@ use App\Domain\Kri\Support\AvailableKris;
 use App\Domain\Kri\Support\KriNumber;
 use App\Domain\MasterData\Models\OrgUnit;
 use App\Domain\Risks\Models\Risk;
+use App\Domain\Treatments\Models\RiskTreatment;
 use App\Domain\Users\Models\User;
 use App\Http\Inertia\Translations;
 use App\Http\Presenters\Present;
@@ -85,12 +86,12 @@ class RiskKriController extends Controller
     {
         Gate::authorize('create', [RiskKri::class, $risk]);
 
-        return $this->form($risk, null, ['kri_id' => '', 'yellow_threshold' => '', 'red_threshold' => '']);
+        return $this->form($risk, null, ['kri_id' => '', 'yellow_threshold' => '', 'red_threshold' => '', 'responsible_id' => '']);
     }
 
     public function store(RiskKriRequest $request, Risk $risk, AssignKriAction $assignKri): RedirectResponse
     {
-        $riskKri = $assignKri->execute($risk, Kri::findOrFail((int) $request->validated('kri_id')), $request->yellow(), $request->red(), $this->actor($request));
+        $riskKri = $assignKri->execute($risk, Kri::findOrFail((int) $request->validated('kri_id')), $request->yellow(), $request->red(), $this->actor($request), $request->responsibleId());
 
         return to_route('kri.show', $riskKri)->with('status', __('kri.flash.assigned'));
     }
@@ -100,7 +101,7 @@ class RiskKriController extends Controller
         Gate::authorize('view', $riskKri);
         $user = $this->actor($request);
 
-        $riskKri->load(['risk.owner', 'kri', 'creator', 'values.creator']);
+        $riskKri->load(['risk.owner', 'kri', 'creator', 'responsible', 'values.creator']);
         $kri = $riskKri->kri;
         $values = $riskKri->values;
         $latest = $values->last();
@@ -120,6 +121,8 @@ class RiskKriController extends Controller
                 'yellowThreshold' => KriNumber::format($riskKri->yellow_threshold),
                 'redThreshold' => KriNumber::format($riskKri->red_threshold),
                 'hasThresholds' => $riskKri->yellow_threshold !== null,
+                'responsible' => $riskKri->responsibleUser()->name,
+                'responsibleIsOwner' => $riskKri->responsible_id === null,
                 'creator' => $riskKri->creator->name,
                 'createdAt' => Present::dateTime($riskKri->created_at),
                 'status' => Present::status($riskKri->status),
@@ -175,12 +178,13 @@ class RiskKriController extends Controller
             'kri_id' => (string) $riskKri->kri_id,
             'yellow_threshold' => KriNumber::forInput($riskKri->yellow_threshold),
             'red_threshold' => KriNumber::forInput($riskKri->red_threshold),
+            'responsible_id' => (string) $riskKri->responsible_id,
         ]);
     }
 
     public function update(RiskKriRequest $request, RiskKri $riskKri, UpdateRiskKriAction $updateRiskKri): RedirectResponse
     {
-        $riskKri = $updateRiskKri->execute($riskKri, $request->yellow(), $request->red());
+        $riskKri = $updateRiskKri->execute($riskKri, $request->yellow(), $request->red(), $request->responsibleId());
 
         return to_route('kri.show', $riskKri)->with('status', __('kri.flash.updated'));
     }
@@ -221,6 +225,8 @@ class RiskKriController extends Controller
             'isEdit' => $riskKri !== null,
             'risk' => ['code' => $risk->code, 'title' => $risk->title],
             'values' => $values,
+            'responsibles' => RiskTreatment::picCandidatesFor($risk)->map(fn (User $user): array => ['value' => (string) $user->id, 'label' => $user->name])->values()->all(),
+            'owner' => $risk->owner->name,
             // Detail tiap KRI dikirim sekaligus agar keterangan arah dan satuan langsung tampil saat dipilih.
             'kris' => $kris->map(fn (Kri $kri): array => [
                 'value' => (string) $kri->id,

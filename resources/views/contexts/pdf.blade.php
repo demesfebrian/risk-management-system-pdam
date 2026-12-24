@@ -34,6 +34,7 @@
         <tr><td>{{ __('contexts.fields.owner') }}</td><td>{{ $context->owner->name }}</td></tr>
         <tr><td>{{ __('contexts.fields.officer') }}</td><td>{{ $context->creator->name }}</td></tr>
         <tr><td>{{ __('contexts.fields.status') }}</td><td>{{ $context->status->label() }}</td></tr>
+        <tr><td>{{ __('contexts.pdf.matrix') }}</td><td>{{ $matrix ?? '-' }}</td></tr>
         <tr><td>{{ __('contexts.pdf.printed_at') }}</td><td>{{ now()->timezone($timezone)->format('d/m/Y H:i') }}</td></tr>
     </table>
 

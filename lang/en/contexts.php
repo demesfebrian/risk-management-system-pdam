@@ -101,6 +101,7 @@ return [
     'pdf' => [
         'title' => 'Context Establishment (Form D.1)',
         'draft' => 'DRAFT - not approved yet (status: :status)',
+        'matrix' => 'Matrix active when printed',
         'printed_at' => 'Printed at',
         'decision' => 'Decision',
         'account' => 'Account',

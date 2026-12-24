@@ -45,6 +45,8 @@ type Props = {
         yellowThreshold: string;
         redThreshold: string;
         hasThresholds: boolean;
+        responsible: string;
+        responsibleIsOwner: boolean;
         creator: string;
         createdAt: string;
         status: StatusValue;
@@ -129,6 +131,7 @@ export default function RiskKriShow({ riskKri, risk, chart, values, today, workf
                                     ...(riskKri.source ? [{ label: t('kri.fields.source'), value: riskKri.source }] : []),
                                     { label: t('kri.fields.yellow_threshold'), value: <span className="tabular-nums">{riskKri.yellowThreshold}</span> },
                                     { label: t('kri.fields.red_threshold'), value: <span className="tabular-nums">{riskKri.redThreshold}</span> },
+                                    { label: t('kri.fields.responsible'), value: riskKri.responsibleIsOwner ? t('kri.responsible_owner', { name: riskKri.responsible }) : <Person name={riskKri.responsible} /> },
                                     {
                                         label: t('treatments.fields.created_by'),
                                         value: (

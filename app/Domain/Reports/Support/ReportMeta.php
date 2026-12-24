@@ -31,13 +31,20 @@ final class ReportMeta
             $meta[] = ['label' => __($type === ReportType::RiskMonitoring ? 'reports.fields.monitoring_range' : 'reports.fields.date_range'), 'value' => $filters->from->format('d/m/Y').' - '.$filters->to->format('d/m/Y')];
         }
 
+        // Laporan posisi tidak terikat periode, jadi tanggal datanya yang dicantumkan.
+        if ($meta === []) {
+            $meta[] = ['label' => __('reports.fields.as_of'), 'value' => now()->timezone((string) config('app.display_timezone'))->format('d/m/Y')];
+        }
+
         $meta[] = ['label' => __('reports.fields.unit'), 'value' => $filters->unitId !== null ? (OrgUnit::find($filters->unitId)->name ?? '-') : __('reports.filters.all_units')];
         $meta[] = ['label' => __('reports.fields.category'), 'value' => $filters->categoryId !== null ? (RiskCategory::find($filters->categoryId)->name ?? '-') : __('reports.filters.all_categories')];
         $meta[] = ['label' => __('reports.fields.process_area'), 'value' => $filters->processAreaId !== null ? (ProcessArea::find($filters->processAreaId)->name ?? '-') : __('reports.filters.all_process_areas')];
 
-        if ($matrices !== []) {
-            $meta[] = ['label' => __('reports.fields.matrix'), 'value' => implode('; ', $matrices).(count($matrices) > 1 ? '. '.__('reports.mixed_matrices') : '')];
-        }
+        $meta[] = ['label' => __('reports.fields.matrix'), 'value' => match (true) {
+            ! $type->usesScores() => __('reports.no_scores'),
+            $matrices === [] => '-',
+            default => implode('; ', $matrices).(count($matrices) > 1 ? '. '.__('reports.mixed_matrices') : ''),
+        }];
 
         $meta[] = ['label' => __('reports.fields.data_scope'), 'value' => __('reports.data_scope')];
         $meta[] = ['label' => __('reports.fields.generated_by'), 'value' => $user->name];

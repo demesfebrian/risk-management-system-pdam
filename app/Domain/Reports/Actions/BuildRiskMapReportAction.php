@@ -19,6 +19,7 @@ use App\Domain\Reports\Data\ReportFilters;
 use App\Domain\Reports\Data\ReportSection;
 use App\Domain\Reports\Enums\ColumnType;
 use App\Domain\Reports\Enums\ReportType;
+use App\Domain\Reports\Support\ApprovalRecords;
 use App\Domain\Reports\Support\ReportMeta;
 use App\Domain\Reports\Support\ReportScope;
 use App\Domain\Users\Models\User;
@@ -61,15 +62,13 @@ class BuildRiskMapReportAction
         }
 
         $sections[] = $this->list($assessments, $unapproved);
+        $sections[] = ApprovalRecords::section(['risk_assessment' => array_values($assessments->pluck('id')->all())]);
 
         return new ReportDocument(
             ReportType::RiskMap,
             ReportType::RiskMap->label(),
             ReportMeta::for(ReportType::RiskMap, $user, $filters, $matrices),
             $sections,
-            $filters->unitId !== null
-                ? [__('reports.signatures.prepared_officer'), __('reports.signatures.approved_owner')]
-                : [__('reports.signatures.prepared_team'), __('reports.signatures.received_director')],
         );
     }
 

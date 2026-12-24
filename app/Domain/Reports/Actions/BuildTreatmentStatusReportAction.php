@@ -10,6 +10,7 @@ use App\Domain\Reports\Data\ReportFilters;
 use App\Domain\Reports\Data\ReportSection;
 use App\Domain\Reports\Enums\ColumnType;
 use App\Domain\Reports\Enums\ReportType;
+use App\Domain\Reports\Support\ApprovalRecords;
 use App\Domain\Reports\Support\ReportMeta;
 use App\Domain\Reports\Support\ReportScope;
 use App\Domain\Treatments\Enums\TreatmentProgressStatus;
@@ -107,6 +108,8 @@ class BuildTreatmentStatusReportAction
                 note: __('reports.treatments.note', ['date' => $today->format('d/m/Y')]),
             ),
         ];
+
+        $sections[] = ApprovalRecords::section(['risk_treatment' => array_values($treatments->modelKeys())]);
 
         return new ReportDocument(ReportType::TreatmentStatus, ReportType::TreatmentStatus->label(), ReportMeta::for(ReportType::TreatmentStatus, $user, $filters), $sections);
     }

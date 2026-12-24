@@ -13,6 +13,7 @@ use App\Domain\Reports\Data\ReportFilters;
 use App\Domain\Reports\Data\ReportSection;
 use App\Domain\Reports\Enums\ColumnType;
 use App\Domain\Reports\Enums\ReportType;
+use App\Domain\Reports\Support\ApprovalRecords;
 use App\Domain\Reports\Support\ReportMeta;
 use App\Domain\Users\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -118,6 +119,8 @@ class BuildLossEventReportAction
                 footer: $rows !== [] ? [null, __('reports.columns.total'), null, null, null, null, null, null, null, null, null, null, ...array_map(fn (int $cents): string => IncidentData::fromCents($cents), array_values($totals))] : null,
             ),
         ];
+
+        $sections[] = ApprovalRecords::section(['incident' => array_values($incidents->modelKeys())]);
 
         return new ReportDocument(ReportType::LossEvents, ReportType::LossEvents->label(), ReportMeta::for(ReportType::LossEvents, $user, $filters), $sections);
     }

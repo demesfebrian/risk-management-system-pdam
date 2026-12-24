@@ -64,6 +64,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Matriks BPKP 5x5 (`rms:install-bpkp-matrix`): besaran diatur per sel di Data Master, dengan skala, level, warna, dan kriteria dampak per kategori (FR-MD-03, FR-MD-04, BR-01).
 - 12 kategori BPKP dengan aturan respons Terima per kategori, serta Area Proses yang dikelola di Data Master (`rms:install-bpkp-taxonomy`) (FR-MD-02).
 - Tanda C/UC pada penyebab, desain A/T pada pengendalian, dan tanda risiko kesehatan masyarakat atau mutu air. Desain T selalu Tidak Efektif (FR-RR-01, FR-RA-01).
+- Penanggung jawab KRI per risiko; bila tidak ditunjuk, Risk Owner yang ditampilkan (Formulir D.6, FR-KRI-01).
 - Laporan Tim MR bulanan, triwulanan, dan tahunan (Formulir D.9) di menu baru: disiapkan dan diterbitkan Ketua Tim MR (permission `reports.publish`), dibaca pengguna yang boleh melihat semua unit. Isi dibekukan saat terbit; PDF dan Excel dibuat dari isi yang dibekukan, dan hasil pindai bertanda tangan dapat diunggah. Tanggal batas laporan bulanan diatur di Data Master > Tim MR (FR-RP-08).
 - Realisasi, kendala, dan tindak lanjut pada update progres mitigasi (FR-RT-03).
 - Laporan Peta Risiko (Formulir D.10) dan Pemantauan Risiko (Formulir D.5); dasbor menampilkan peta target, tren KRI, dan sebaran per area proses. Register, ekspor, laporan, dan dasbor dapat disaring menurut area proses.
@@ -75,6 +76,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Changed
 
+- Kolom tanda tangan pada cetakan Formulir D.5 dan D.10 diganti catatan persetujuan dari aplikasi (akun, keputusan, waktu). Tanda tangan basah hanya ada pada laporan Tim MR.
+- Setiap cetakan PDF memuat waktu cetak, periode atau tanggal data, matriks, dan status data; Berita Acara menyimpan nama matriks saat diajukan.
 - Formulir D.10 memuat peta inheren, residual, dan target; sel yang berisi lebih dari 12 risiko menampilkan jumlahnya dan kodenya dicantumkan di bawah peta.
 - Formulir D.5 memuat realisasi, kendala, dan tindak lanjut; level sebelumnya hanya diambil dari penilaian sebelum rentang laporan, atau ditulis "Belum ada".
 - Laporan register risiko memuat penyebab, dampak, dan rancangan pengendalian (Formulir D.4).

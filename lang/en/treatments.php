@@ -124,6 +124,8 @@ return [
         'draft' => 'DRAFT: not approved. Status when printed: :status.',
         'printed_at' => 'Printed',
         'risk' => 'Risk code and title',
+        'matrix' => 'Assessment matrix',
+        'data_status' => 'Data status',
         'category' => 'Category',
         'reason' => 'Reason for acceptance',
         'statement' => 'Statement',

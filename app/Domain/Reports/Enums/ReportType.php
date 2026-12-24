@@ -35,6 +35,11 @@ enum ReportType: string
         return $this === self::LossEvents || $this === self::RiskMonitoring;
     }
 
+    public function usesScores(): bool
+    {
+        return $this->usesPeriod() || $this === self::RiskMonitoring;
+    }
+
     public function fileSlug(): string
     {
         return str_replace('_', '-', $this->value);

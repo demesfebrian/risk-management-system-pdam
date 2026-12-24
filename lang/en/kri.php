@@ -41,6 +41,8 @@ return [
         'rejected' => 'Rejected',
     ],
 
+    'responsible_owner' => 'Risk Owner (:name)',
+
     'fields' => [
         'code' => 'Code',
         'name' => 'KRI name',
@@ -55,6 +57,7 @@ return [
         'approval_status' => 'Approval status',
         'signal' => 'Value status',
         'yellow_threshold' => 'Yellow threshold',
+        'responsible' => 'Person responsible',
         'red_threshold' => 'Red threshold',
         'latest_value' => 'Latest value',
         'period' => 'Period',
@@ -64,6 +67,7 @@ return [
     ],
 
     'help' => [
+        'responsible' => 'The person who collects and records the values of this KRI. When empty, the Risk Owner is responsible.',
         'description' => 'How the indicator is calculated, or a short explanation.',
         'inactive' => 'Inactive KRIs cannot be assigned to new risks; KRIs already assigned keep running.',
         'kri' => 'Only active KRIs not yet assigned to this risk.',

@@ -54,6 +54,7 @@ use Illuminate\Support\Str;
  * @property ?int $residual_score
  * @property ?string $residual_level
  * @property ?string $residual_basis
+ * @property ?string $residual_matrix
  * @property int $progress
  * @property ?CarbonImmutable $completed_at
  * @property TreatmentStatus $status
@@ -261,6 +262,19 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
         }
 
         return $score === null ? null : "{$score} · {$level} ({$basis})";
+    }
+
+    // Penerimaan lama belum menyimpan matriksnya; nama penilaian terbaru hanya dipakai bila periodenya memang sama.
+    public function residualMatrixName(): ?string
+    {
+        if (! $this->status->isEditable() && $this->residual_matrix !== null) {
+            return $this->residual_matrix;
+        }
+
+        $assessment = $this->risk->latestAssessment();
+        $sameBasis = $this->status->isEditable() || $this->residual_score === null || $assessment?->period->name === $this->residual_basis;
+
+        return $sameBasis ? $assessment?->matrix->name : null;
     }
 
     /**
@@ -473,6 +487,7 @@ class RiskTreatment extends Model implements Approvable, HasApprovalSteps, HasWo
 
             if ($this->response === TreatmentResponse::Accept) {
                 [$this->residual_score, $this->residual_level, $this->residual_basis] = $this->latestResidual();
+                $this->residual_matrix = $this->risk->latestAssessment()?->matrix->name;
             }
         }
     }

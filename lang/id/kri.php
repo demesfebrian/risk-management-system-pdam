@@ -41,6 +41,8 @@ return [
         'rejected' => 'Ditolak',
     ],
 
+    'responsible_owner' => 'Risk Owner (:name)',
+
     'fields' => [
         'code' => 'Kode',
         'name' => 'Nama KRI',
@@ -55,6 +57,7 @@ return [
         'approval_status' => 'Status persetujuan',
         'signal' => 'Status nilai',
         'yellow_threshold' => 'Batas Kuning',
+        'responsible' => 'Penanggung jawab',
         'red_threshold' => 'Batas Merah',
         'latest_value' => 'Nilai terbaru',
         'period' => 'Periode',
@@ -64,6 +67,7 @@ return [
     ],
 
     'help' => [
+        'responsible' => 'Orang yang mengumpulkan dan mengisi nilai KRI ini. Bila kosong, Risk Owner yang bertanggung jawab.',
         'description' => 'Cara menghitung atau penjelasan singkat indikator.',
         'inactive' => 'KRI nonaktif tidak dapat dipasang ke risiko baru; KRI yang sudah terpasang tetap berjalan.',
         'kri' => 'Hanya KRI aktif yang belum dipasang pada risiko ini.',

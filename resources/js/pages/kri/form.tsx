@@ -9,8 +9,9 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import AppLayout from '@/layouts/app-layout';
+import type { Option } from '@/types';
 
-type Values = { kri_id: string; yellow_threshold: string; red_threshold: string };
+type Values = { kri_id: string; yellow_threshold: string; red_threshold: string; responsible_id: string };
 
 type KriOption = { value: string; label: string; unit: string; frequency: string; direction: string; description: string | null; thresholdHelp: string };
 
@@ -19,11 +20,16 @@ type Props = {
     risk: { code: string; title: string };
     values: Values;
     kris: KriOption[];
+    responsibles: Option[];
+    owner: string;
     urls: { submit: string; cancel: string };
 };
 
+// Radix Select tidak menerima nilai kosong, jadi "tanpa penunjukan khusus" memakai penanda ini.
+const RISK_OWNER = 'owner';
+
 // FR-KRI-01, FR-KRI-02: memasang KRI dari pustaka ke risiko beserta ambang batasnya.
-export default function RiskKriForm({ isEdit, risk, values, kris, urls }: Props) {
+export default function RiskKriForm({ isEdit, risk, values, kris, responsibles, owner, urls }: Props) {
     const { t } = useTranslation();
     const form = useForm<Values>(values);
     const title = isEdit ? t('kri.actions.edit') : t('kri.actions.assign');
@@ -90,6 +96,20 @@ export default function RiskKriForm({ isEdit, risk, values, kris, urls }: Props)
                             </Field>
                         </div>
                         <p className="text-sm text-muted-foreground">{t('kri.help.threshold_blank')}</p>
+                    </FormSection>
+
+                    <FormSection title={t('kri.fields.responsible')} description={t('kri.help.responsible')}>
+                        <Field id="kri-responsible" label={t('kri.fields.responsible')} error={form.errors.responsible_id}>
+                            {(aria) => (
+                                <SelectField
+                                    {...aria}
+                                    value={form.data.responsible_id === '' ? RISK_OWNER : form.data.responsible_id}
+                                    onChange={(value) => form.setData('responsible_id', value === RISK_OWNER ? '' : value)}
+                                    options={[{ value: RISK_OWNER, label: t('kri.responsible_owner', { name: owner }) }, ...responsibles]}
+                                    placeholder={t('kri.fields.responsible')}
+                                />
+                            )}
+                        </Field>
                     </FormSection>
 
                     <div className="sticky bottom-0 flex justify-end gap-2 rounded-b-xl border-t bg-background/95 p-4 backdrop-blur">

@@ -135,7 +135,8 @@ class BuildTeamReportAction
         if ($annual || $report->start_date->quarter % 2 === 0) {
             $from = $annual ? $window->start : $window->start->subMonthsNoOverflow(3);
             $monitoring = $this->buildMonitoring->execute($actor, new ReportFilters(from: $from, to: $window->end));
-            foreach ($monitoring->sections as $section) {
+            // Laporan ini punya daftar persetujuan sendiri untuk seluruh periodenya.
+            foreach (array_filter($monitoring->sections, fn (ReportSection $section): bool => ! $section->attachment) as $section) {
                 $sections[] = $this->asAttachment($section, __('reports.types.risk_monitoring.label'));
             }
         }

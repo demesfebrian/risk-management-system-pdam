@@ -30,6 +30,7 @@ class RenderAcceptancePdfAction
             'treatment' => $treatment,
             'risk' => $treatment->risk,
             'residual' => $treatment->residualSummary(),
+            'matrix' => $treatment->residualMatrixName(),
             'stages' => $this->stages($treatment),
             'isApproved' => $treatment->status === TreatmentStatus::Approved,
             'timezone' => (string) config('app.display_timezone'),

@@ -118,7 +118,7 @@ it('maps inherent, residual and target with the risk code in every cell (Formuli
         ->and($residual->note)->toContain($this->matrix->name)
         ->and(array_column($list->rows, 0))->toBe(['DST-001', 'DST-002', 'KEU-001'])
         ->and($list->note)->toContain('1 penilaian belum disetujui')
-        ->and($document->signatures)->toHaveCount(2);
+        ->and($document->signatures)->toBe([]);
 
     $unit = bookDocument($this, ReportType::RiskMap, ['period_id' => $this->second->id, 'unit_id' => $this->otherUnit->id]);
     expect(array_column($unit->sections[3]->rows, 0))->toBe(['KEU-001']);
@@ -168,7 +168,8 @@ it('draws a separate map per matrix and names both', function () {
     $document = bookDocument($this, ReportType::RiskMap, ['period_id' => $this->second->id]);
     $matrix = collect($document->meta)->firstWhere('label', __('reports.fields.matrix'))['value'];
 
-    expect($document->sections)->toHaveCount(7)
+    // Dua set peta inheren, residual, dan target, daftar risiko, lalu catatan persetujuan.
+    expect($document->sections)->toHaveCount(8)
         ->and($matrix)->toContain($this->matrix->name, 'Matriks lama', __('reports.mixed_matrices'));
 });
 

@@ -70,7 +70,8 @@ return [
         'matrix' => 'Matriks',
         'monitoring_range' => 'Rentang pemantauan',
         'date_range' => 'Rentang tanggal kejadian',
-        'data_scope' => 'Cakupan data',
+        'as_of' => 'Posisi data',
+        'data_scope' => 'Status data',
         'generated_by' => 'Dibuat oleh',
         'generated_at' => 'Dibuat pada',
     ],
@@ -156,11 +157,12 @@ return [
 
     'mixed_matrices' => 'Besaran dari matriks yang berbeda tidak sebanding dan tidak boleh dibandingkan.',
     'unapproved' => ':count penilaian belum disetujui sehingga tidak dimuat.',
+    'electronic' => 'Disetujui secara elektronik melalui aplikasi.',
+    'no_approval_record' => ':count data yang dimuat tidak memiliki catatan persetujuan di aplikasi.',
+    'no_scores' => 'Tidak memakai besaran risiko',
     'signature_date' => 'Tanggal',
 
     'signatures' => [
-        'prepared_officer' => 'Disusun: Risk Officer',
-        'approved_owner' => 'Disetujui: Risk Owner',
         'prepared_team' => 'Disusun: Ketua Tim MR',
         'received_director' => 'Diterima: Direktur',
     ],
@@ -220,6 +222,7 @@ return [
     ],
 
     'pdf' => [
+        'printed_at' => 'Dicetak :time',
         'page' => 'Halaman {PAGE_NUM} dari {PAGE_COUNT}',
     ],
 

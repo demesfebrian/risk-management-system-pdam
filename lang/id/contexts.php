@@ -101,6 +101,7 @@ return [
     'pdf' => [
         'title' => 'Penetapan Konteks (Formulir D.1)',
         'draft' => 'DRAFT - belum disetujui (status: :status)',
+        'matrix' => 'Matriks aktif saat dicetak',
         'printed_at' => 'Waktu cetak',
         'decision' => 'Keputusan',
         'account' => 'Akun',

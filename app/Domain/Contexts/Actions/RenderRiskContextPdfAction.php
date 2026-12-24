@@ -6,6 +6,7 @@ namespace App\Domain\Contexts\Actions;
 
 use App\Domain\Contexts\Enums\RiskContextStatus;
 use App\Domain\Contexts\Models\RiskContext;
+use App\Domain\MasterData\Models\RiskMatrix;
 use App\Domain\Reports\Support\PdfRenderer;
 
 // FR-CTX-04: cetakan Formulir D.1. Persetujuannya elektronik, sehingga tidak ada kolom tanda tangan.
@@ -25,6 +26,7 @@ class RenderRiskContextPdfAction
 
         return [
             'context' => $context,
+            'matrix' => RiskMatrix::active()?->name,
             'approvals' => $context->approvals()->with('user.roles')->get(),
             'isApproved' => $context->status === RiskContextStatus::Approved,
             'timezone' => (string) config('app.display_timezone'),

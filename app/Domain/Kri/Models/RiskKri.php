@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $kri_id
  * @property ?string $yellow_threshold
  * @property ?string $red_threshold
+ * @property ?int $responsible_id
  * @property RiskKriStatus $status
  * @property int $created_by
  * @property \Illuminate\Support\Carbon $created_at
@@ -37,11 +38,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Risk $risk
  * @property-read Kri $kri
  * @property-read User $creator
+ * @property-read ?User $responsible
  * @property-read Collection<int, KriValue> $values
  * @property-read ?KriValue $latestValue
  * @property-read Collection<int, \App\Domain\Workflow\Models\Approval> $approvals
  */
-#[Fillable(['yellow_threshold', 'red_threshold'])]
+#[Fillable(['yellow_threshold', 'red_threshold', 'responsible_id'])]
 #[UsePolicy(RiskKriPolicy::class)]
 class RiskKri extends Model implements Approvable
 {
@@ -93,6 +95,20 @@ class RiskKri extends Model implements Approvable
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function responsible(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsible_id');
+    }
+
+    // Formulir D.6: tanpa penunjukan khusus, Risk Owner yang bertanggung jawab atas KRI.
+    public function responsibleUser(): User
+    {
+        return $this->responsible ?? $this->risk->owner;
     }
 
     /**

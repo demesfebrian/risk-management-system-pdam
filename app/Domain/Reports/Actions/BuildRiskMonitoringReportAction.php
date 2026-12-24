@@ -12,6 +12,7 @@ use App\Domain\Reports\Data\ReportDocument;
 use App\Domain\Reports\Data\ReportFilters;
 use App\Domain\Reports\Data\ReportSection;
 use App\Domain\Reports\Enums\ReportType;
+use App\Domain\Reports\Support\ApprovalRecords;
 use App\Domain\Reports\Support\LevelComparison;
 use App\Domain\Reports\Support\ReportMeta;
 use App\Domain\Reports\Support\ReportScope;
@@ -63,12 +64,14 @@ class BuildRiskMonitoringReportAction
 
         $rows = [];
         $matrices = [];
+        $documents = ['risk_assessment' => [], 'risk_treatment' => [], 'treatment_progress_update' => []];
 
         foreach ($risks as $risk) {
             [$previous, $current] = $this->compare($risk->assessments->toBase(), $from);
 
             foreach (array_filter([$previous, $current]) as $assessment) {
                 $matrices[$assessment->risk_matrix_id] = $assessment->matrix->name;
+                $documents['risk_assessment'][] = $assessment->id;
             }
 
             // Pedoman D.5: tanpa pembanding ditulis "belum ada", bukan nol atau penilaian lain sebagai pengganti.
@@ -82,6 +85,10 @@ class BuildRiskMonitoringReportAction
 
             foreach ($risk->treatments as $treatment) {
                 $rows[] = $this->planRow($risk, $treatment, $levels, $to, $today);
+                $documents['risk_treatment'][] = $treatment->id;
+                if ($treatment->progressUpdates->isNotEmpty()) {
+                    $documents['treatment_progress_update'][] = $treatment->progressUpdates->last()->id;
+                }
             }
         }
 
@@ -118,8 +125,7 @@ class BuildRiskMonitoringReportAction
                 ],
                 rows: $rows,
                 note: $note,
-            )],
-            [__('reports.signatures.prepared_officer'), __('reports.signatures.approved_owner')],
+            ), ApprovalRecords::section($documents)],
         );
     }
 

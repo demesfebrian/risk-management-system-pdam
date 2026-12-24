@@ -9,7 +9,7 @@ use LogicException;
 
 class UpdateRiskKriAction
 {
-    public function execute(RiskKri $riskKri, ?string $yellow, ?string $red): RiskKri
+    public function execute(RiskKri $riskKri, ?string $yellow, ?string $red, ?int $responsibleId): RiskKri
     {
         // BR-04: ambang yang diajukan atau disetujui hanya berubah lewat revisi.
         if (! $riskKri->status->isEditable()) {
@@ -18,7 +18,7 @@ class UpdateRiskKriAction
 
         EnsureValidThresholds::check($riskKri->kri->direction, $yellow, $red);
 
-        $riskKri->fill(['yellow_threshold' => $yellow, 'red_threshold' => $red])->save();
+        $riskKri->fill(['yellow_threshold' => $yellow, 'red_threshold' => $red, 'responsible_id' => $responsibleId])->save();
 
         return $riskKri;
     }

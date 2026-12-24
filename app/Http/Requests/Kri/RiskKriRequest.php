@@ -9,6 +9,7 @@ use App\Domain\Kri\Models\Kri;
 use App\Domain\Kri\Models\RiskKri;
 use App\Domain\Kri\Support\AvailableKris;
 use App\Domain\Risks\Models\Risk;
+use App\Domain\Treatments\Models\RiskTreatment;
 use App\Domain\Users\Models\User;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -44,6 +45,7 @@ class RiskKriRequest extends FormRequest
         $rules = [
             'yellow_threshold' => ['nullable', 'required_with:red_threshold', 'numeric', 'between:-99999999999999,99999999999999'],
             'red_threshold' => ['nullable', 'required_with:yellow_threshold', 'numeric', 'between:-99999999999999,99999999999999', $this->worseThanYellow()],
+            'responsible_id' => ['nullable', 'integer', Rule::in(RiskTreatment::picCandidatesFor($this->risk())->pluck('id')->all())],
         ];
 
         if ($this->riskKri() === null) {
@@ -73,6 +75,7 @@ class RiskKriRequest extends FormRequest
             'kri_id' => __('kri.fields.kri'),
             'yellow_threshold' => __('kri.fields.yellow_threshold'),
             'red_threshold' => __('kri.fields.red_threshold'),
+            'responsible_id' => __('kri.fields.responsible'),
         ];
     }
 
@@ -84,6 +87,11 @@ class RiskKriRequest extends FormRequest
     public function red(): ?string
     {
         return filled($this->validated('red_threshold')) ? (string) $this->validated('red_threshold') : null;
+    }
+
+    public function responsibleId(): ?int
+    {
+        return filled($this->validated('responsible_id')) ? (int) $this->validated('responsible_id') : null;
     }
 
     public function selectedKri(): ?Kri

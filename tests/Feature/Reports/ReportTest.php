@@ -32,12 +32,17 @@ use App\Domain\Reports\Enums\ReportStatus;
 use App\Domain\Reports\Enums\ReportType;
 use App\Domain\Reports\Jobs\GenerateReport;
 use App\Domain\Reports\Models\GeneratedReport;
+use App\Domain\Reports\Support\ApprovalRecords;
 use App\Domain\Risks\Enums\RiskStatus;
 use App\Domain\Risks\Models\Risk;
 use App\Domain\Treatments\Enums\TreatmentStatus;
 use App\Domain\Treatments\Models\RiskTreatment;
 use App\Domain\Users\Enums\Role;
 use App\Domain\Users\Models\User;
+use App\Domain\Workflow\Actions\ApproveAction;
+use App\Domain\Workflow\Actions\RequestRevisionAction;
+use App\Domain\Workflow\Actions\SubmitForApprovalAction;
+use App\Domain\Workflow\Enums\ApprovalAction;
 use App\Http\Presenters\Navigation;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
@@ -59,6 +64,8 @@ beforeEach(function () {
     $this->officer = userWithRole(Role::RiskOfficer, ['name' => 'Rina Officer']);
     $this->officer->orgUnits()->attach($this->unit);
     $this->direksi = userWithRole(Role::Direksi);
+    $this->owner = userWithRole(Role::RiskOwner);
+    $this->owner->orgUnits()->attach($this->unit);
 });
 
 function reportRisk(object $test, string $code, ?OrgUnit $unit = null, RiskStatus $status = RiskStatus::Approved): Risk
@@ -249,6 +256,7 @@ it('reports approved KRIs with the latest value and a trend of recent periods', 
 
     expect($list->rows[0][10])->toBe('28.0000')
         ->and($list->rows[0][12])->toBe(__('kri.statuses.yellow'))
+        ->and($list->rows[0][13])->toBe($risk->owner->name)
         ->and($trend->rows)->toHaveCount((int) config('rms.reports.kri_trend_periods'))
         ->and($trend->rows[count($trend->rows) - 1][3])->toBe('28.0000')
         ->and($counts->rows[1])->toBe([__('dashboard.kri.status.yellow'), 1]);
@@ -342,4 +350,50 @@ it('prunes report files after the retention period', function () {
     expect(GeneratedReport::pluck('path')->all())->toBe(['1/baru.pdf'])
         ->and(Storage::disk('reports')->exists('1/lama.pdf'))->toBeFalse()
         ->and(Storage::disk('reports')->exists('1/baru.pdf'))->toBeTrue();
+});
+
+it('prints the period, matrix, data status and approval records on every report without signature lines', function (ReportType $type) {
+    $risk = reportRisk($this, 'DST-001');
+    app(SubmitForApprovalAction::class)->execute($pending = Risk::factory()->create(['org_unit_id' => $this->unit->id, 'owner_id' => $this->owner->id, 'created_by' => $this->officer->id]), $this->officer);
+    app(ApproveAction::class)->execute($pending, $this->owner);
+
+    $document = reportDocument($this, $type, $this->officer);
+    $labels = array_column($document->meta, 'label');
+
+    expect($labels)->toContain(__('reports.fields.matrix'), __('reports.fields.data_scope'), __('reports.fields.generated_at'))
+        ->and(array_intersect($labels, [__('reports.fields.period'), __('reports.fields.as_of'), __('reports.fields.monitoring_range'), __('reports.fields.date_range')]))->not->toBeEmpty()
+        ->and($document->signatures)->toBe([]);
+
+    if ($type === ReportType::RiskProfile) {
+        return;
+    }
+
+    $record = $document->sections[count($document->sections) - 1];
+    expect($record->title)->toBe(__('team-reports.sections.approvals'))
+        ->and($record->note)->toContain(__('reports.electronic'));
+
+    if ($type === ReportType::RiskRegister) {
+        // Risiko DST-001 dibuat langsung berstatus disetujui, sehingga tidak punya catatan dan harus disebutkan.
+        expect($record->rows)->toHaveCount(1)
+            ->and($record->rows[0][0])->toBe($pending->code)
+            ->and($record->rows[0][2])->toContain($this->owner->username)
+            ->and($record->rows[0][4])->toBe(ApprovalAction::Approve->label())
+            ->and($record->note)->toContain(trans_choice('reports.no_approval_record', 1, ['count' => 1]))
+            ->and($risk->status)->toBe(RiskStatus::Approved);
+    }
+})->with(ReportType::cases());
+
+it('lists only the approval of the latest round after a revision (BR-04)', function () {
+    $risk = Risk::factory()->create(['org_unit_id' => $this->unit->id, 'owner_id' => $this->owner->id, 'created_by' => $this->officer->id]);
+    foreach (['2027-03-01 08:00', '2027-03-05 08:00'] as $index => $time) {
+        $this->travelTo(CarbonImmutable::parse($time, 'UTC'));
+        if ($index > 0) {
+            app(RequestRevisionAction::class)->execute($risk->refresh(), $this->officer, 'Perbaikan');
+        }
+        app(SubmitForApprovalAction::class)->execute($risk->refresh(), $this->officer);
+        app(ApproveAction::class)->execute($risk->refresh(), $this->owner);
+    }
+
+    $rows = ApprovalRecords::section(['risk' => [$risk->id]])->rows;
+    expect($rows)->toHaveCount(1)->and($rows[0][5])->toStartWith('05/03/2027');
 });

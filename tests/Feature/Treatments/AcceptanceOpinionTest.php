@@ -9,6 +9,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\MasterData\Actions\CreateRiskMatrixAction;
 use App\Domain\MasterData\Models\OrgUnit;
 use App\Domain\MasterData\Models\RiskCategory;
+use App\Domain\MasterData\Models\RiskMatrix;
 use App\Domain\MasterData\Models\RiskPeriod;
 use App\Domain\Notifications\Actions\SendAcceptanceExpiryRemindersAction;
 use App\Domain\Risks\Models\Risk;
@@ -239,7 +240,14 @@ it('prints the acceptance record with every stage and a draft label until approv
 
     expect(array_column($stages, 'role'))->toBe([Role::RiskOfficer->label(), Role::RiskOwner->label(), __('treatments.opinion.capacity.chair'), Role::Direksi->label()])
         ->and($stages[2]['account'])->toBe('Ketua Tim ('.$this->chair->username.')')
-        ->and($html())->not->toContain('DRAFT')->toContain('Dapat dipertimbangkan.')->toContain('Dirut')->toContain('01/03/2027');
+        ->and($html())->not->toContain('DRAFT')->toContain('Dapat dipertimbangkan.')->toContain('Dirut')->toContain('01/03/2027')
+        ->toContain(__('treatments.pdf.electronic'), __('treatments.pdf.matrix'), $treatment->fresh()->residual_matrix)
+        ->not->toContain('(....');
+
+    // Nama matriks dibekukan bersama besarannya, jadi tidak ikut berubah saat matriks aktif diganti.
+    $name = $treatment->fresh()->residual_matrix;
+    RiskMatrix::query()->update(['name' => 'Matriks baru']);
+    expect($name)->not->toBe('Matriks baru')->and($html())->toContain($name)->not->toContain('Matriks baru');
 
     $this->actingAs($this->direksi)->get(route('treatments.pdf', $treatment))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     $this->actingAs($this->member)->get(route('treatments.pdf', $treatment))->assertForbidden();
