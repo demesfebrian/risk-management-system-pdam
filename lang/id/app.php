@@ -48,6 +48,16 @@ return [
         'settings' => 'Pengaturan',
     ],
 
+    'notifications' => [
+        'title' => 'Notifikasi',
+        'mark_all' => 'Tandai semua dibaca',
+        'empty' => 'Belum ada notifikasi',
+        'empty_hint' => 'Tugas, tenggat, dan peringatan KRI akan muncul di sini.',
+        'view_all' => 'Lihat semua notifikasi',
+        'unread' => 'Belum dibaca',
+        'save_failed' => 'Status dibaca tidak tersimpan. Coba lagi nanti.',
+    ],
+
     'auth' => [
         'tagline' => 'Satu register risiko untuk seluruh bagian, cabang, dan IPA.',
         'framework' => 'Mengacu pada ISO 31000:2018.',

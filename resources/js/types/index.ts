@@ -12,11 +12,20 @@ export type NavSection = {
     items: NavItem[];
 };
 
+export type BellNotification = {
+    id: string;
+    title: string;
+    createdAt: string | null;
+    readAt: string | null;
+    href: string;
+    readUrl: string;
+};
+
 export type SharedProps = {
     organization: { name: string; shortName: string; logoUrl: string | null; primaryColor: string | null; primaryForeground: string | null };
     auth: { user: { name: string; username: string; initials: string; avatarUrl: string | null } | null };
     navigation: NavSection[];
-    notifications: { unread: number; label: string };
+    notifications: { unread: number; label: string; recent: BellNotification[]; readAllUrl: string };
     accountUrls: { logout: string; passwordEdit: string; profile: string; notifications: string };
     flash: { status: string | null; error: string | null };
     translations: Translations;

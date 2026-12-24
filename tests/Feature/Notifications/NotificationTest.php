@@ -292,19 +292,40 @@ it('lists only the user own notifications and opens them as read', function () {
         ->assertInertia(fn (Assert $page) => $page->where('notifications.unread', 1));
 
     $this->actingAs($this->officer)->get(route('notifications.index'))
-        ->assertInertia(fn (Assert $page) => $page->component('notifications/index')->has('notifications.data', 0));
+        ->assertInertia(fn (Assert $page) => $page->component('notifications/index')->has('items.data', 0));
     $this->actingAs($this->officer)->post(route('notifications.open', $notification->id))->assertNotFound();
     $this->actingAs($this->officer)->post(route('notifications.read', $notification->id))->assertNotFound();
 
     $this->actingAs($this->owner)->get(route('notifications.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('notifications.data.0.title', 'KRI risiko menunggu persetujuan Anda')
-            ->where('notifications.data.0.unread', true));
+            ->where('items.data.0.title', 'KRI risiko menunggu persetujuan Anda')
+            ->where('items.data.0.unread', true)
+            ->has('notifications.recent', 1));
 
     $this->actingAs($this->owner)->post(route('notifications.open', $notification->id))
         ->assertRedirect(route('kri.show', $riskKri));
 
     expect($notification->fresh()->read_at)->not->toBeNull();
+});
+
+it('shares the latest notifications for the bell with in-app links and read endpoints', function () {
+    $riskKri = notifiedKri($this, approve: false);
+    app(SubmitForApprovalAction::class)->execute($riskKri, $this->officer);
+    $notification = $this->owner->fresh()->notifications->sole();
+    $notification->forceFill(['data' => [...$notification->data, 'url' => 'https://contoh.invalid/phishing']])->save();
+
+    $this->actingAs($this->owner)->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('notifications.recent', 1)
+            ->where('notifications.recent.0.id', $notification->id)
+            ->where('notifications.recent.0.title', 'KRI risiko menunggu persetujuan Anda')
+            ->where('notifications.recent.0.readAt', null)
+            ->where('notifications.recent.0.href', route('notifications.index'))
+            ->where('notifications.recent.0.readUrl', route('notifications.read', $notification->id))
+            ->where('notifications.readAllUrl', route('notifications.read-all')));
+
+    $this->actingAs($this->officer)->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->has('notifications.recent', 0));
 });
 
 it('does not follow notification links outside the application', function () {
@@ -329,5 +350,5 @@ it('marks every notification as read at once', function () {
 
     expect($this->owner->unreadNotifications()->count())->toBe(0);
     $this->actingAs($this->owner)->get(route('notifications.index', ['filter' => 'unread']))
-        ->assertInertia(fn (Assert $page) => $page->where('filter', 'unread')->where('unread', 0)->has('notifications.data', 0));
+        ->assertInertia(fn (Assert $page) => $page->where('filter', 'unread')->where('unread', 0)->has('items.data', 0));
 });

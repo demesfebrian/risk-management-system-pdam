@@ -6,10 +6,12 @@ namespace App\Http\Middleware;
 
 use App\Domain\MasterData\Support\Branding;
 use App\Domain\MasterData\Support\ColorContrast;
+use App\Domain\Notifications\Support\NotificationLink;
 use App\Domain\Users\Models\User;
 use App\Http\Inertia\Translations;
 use App\Http\Presenters\Navigation;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
 use Inertia\Middleware;
 
@@ -44,6 +46,15 @@ class HandleInertiaRequests extends Middleware
                 return [
                     'unread' => $unread,
                     'label' => $unread > 0 ? trans_choice('notifications.bell.unread', $unread, ['count' => $unread]) : __('notifications.bell.none'),
+                    'recent' => $user === null ? [] : $user->notifications()->limit(10)->get()->map(fn (DatabaseNotification $notification): array => [
+                        'id' => $notification->id,
+                        'title' => (string) ($notification->data['title'] ?? ''),
+                        'createdAt' => $notification->created_at?->toIso8601String(),
+                        'readAt' => $notification->read_at?->toIso8601String(),
+                        'href' => NotificationLink::resolve($notification),
+                        'readUrl' => route('notifications.read', $notification->id),
+                    ])->all(),
+                    'readAllUrl' => route('notifications.read-all'),
                 ];
             },
             'accountUrls' => [

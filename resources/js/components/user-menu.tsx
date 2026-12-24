@@ -1,6 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { KeyRound, LogOut, UserRound } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ChevronsUpDown, KeyRound, LogOut, UserRound } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -9,59 +8,66 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { UserAvatar } from '@/components/user-avatar';
 import { useTranslation } from '@/hooks/use-translation';
 import type { SharedProps } from '@/types';
 
-export function UserMenuItems() {
-    const { accountUrls: urls } = usePage<SharedProps>().props;
+// Satu-satunya tempat profil pengguna: footer sidebar.
+export function SidebarUserMenu() {
+    const { auth, accountUrls: urls } = usePage<SharedProps>().props;
+    const { isMobile } = useSidebar();
     const { t } = useTranslation();
-
-    return (
-        <>
-            <DropdownMenuItem asChild>
-                <Link href={urls.profile}>
-                    <UserRound />
-                    {t('auth.profile.menu')}
-                </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-                <a href={urls.passwordEdit}>
-                    <KeyRound />
-                    {t('auth.change_password.title')}
-                </a>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => router.post(urls.logout)}>
-                <LogOut />
-                {t('auth.logout')}
-            </DropdownMenuItem>
-        </>
-    );
-}
-
-export function UserMenu() {
-    const { auth } = usePage<SharedProps>().props;
 
     if (!auth.user) {
         return null;
     }
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-9 gap-2 px-2">
-                    <UserAvatar name={auth.user.name} src={auth.user.avatarUrl} className="size-7" />
-                    <span className="hidden font-medium sm:inline">{auth.user.name}</span>
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="font-normal">
-                    <span className="block font-medium">{auth.user.name}</span>
-                    <span className="block text-xs text-muted-foreground">{auth.user.username}</span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <UserMenuItems />
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:p-0!">
+                            <UserAvatar name={auth.user.name} src={auth.user.avatarUrl} className="size-8 rounded-lg" />
+                            <span className="grid flex-1 text-left leading-tight">
+                                <span className="truncate font-medium">{auth.user.name}</span>
+                                <span className="truncate text-xs text-muted-foreground">{auth.user.username}</span>
+                            </span>
+                            <ChevronsUpDown className="ml-auto size-4" />
+                        </SidebarMenuButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent side={isMobile ? 'bottom' : 'right'} align="end" sideOffset={4} className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg">
+                        <DropdownMenuLabel className="p-0 font-normal">
+                            <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                                <UserAvatar name={auth.user.name} src={auth.user.avatarUrl} className="size-8 rounded-lg" />
+                                <span className="grid flex-1 leading-tight">
+                                    <span className="truncate font-medium">{auth.user.name}</span>
+                                    <span className="truncate text-xs text-muted-foreground">{auth.user.username}</span>
+                                </span>
+                            </div>
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                            <Link href={urls.profile}>
+                                <UserRound />
+                                {t('auth.profile.menu')}
+                            </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                            <a href={urls.passwordEdit}>
+                                <KeyRound />
+                                {t('auth.change_password.title')}
+                            </a>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" onSelect={() => router.post(urls.logout)}>
+                            <LogOut />
+                            {t('auth.logout')}
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </SidebarMenuItem>
+        </SidebarMenu>
     );
 }

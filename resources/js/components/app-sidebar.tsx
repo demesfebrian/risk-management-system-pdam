@@ -1,9 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
-import { ChevronsUpDown } from 'lucide-react';
 import { NavIcon } from '@/components/nav-icon';
-import { UserMenuItems } from '@/components/user-menu';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { UserAvatar } from '@/components/user-avatar';
+import { SidebarUserMenu } from '@/components/user-menu';
 import {
     Sidebar,
     SidebarContent,
@@ -70,25 +67,7 @@ export function AppSidebar() {
 
             {auth.user && (
                 <SidebarFooter>
-                    <SidebarMenu>
-                        <SidebarMenuItem>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <SidebarMenuButton size="lg" className="group-data-[collapsible=icon]:p-0!">
-                                        <UserAvatar name={auth.user.name} src={auth.user.avatarUrl} className="size-8 rounded-lg" />
-                                        <span className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
-                                            <span className="truncate font-medium">{auth.user.name}</span>
-                                            <span className="truncate text-xs text-muted-foreground">{auth.user.username}</span>
-                                        </span>
-                                        <ChevronsUpDown className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
-                                    </SidebarMenuButton>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent side="top" align="start" className="w-56">
-                                    <UserMenuItems />
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </SidebarMenuItem>
-                    </SidebarMenu>
+                    <SidebarUserMenu />
                 </SidebarFooter>
             )}
             <SidebarRail />

@@ -48,6 +48,16 @@ return [
         'settings' => 'Settings',
     ],
 
+    'notifications' => [
+        'title' => 'Notifications',
+        'mark_all' => 'Mark all as read',
+        'empty' => 'No notifications yet',
+        'empty_hint' => 'Tasks, deadlines and KRI alerts will show up here.',
+        'view_all' => 'View all notifications',
+        'unread' => 'Unread',
+        'save_failed' => 'The read status was not saved. Try again later.',
+    ],
+
     'auth' => [
         'tagline' => 'One risk register for every department, branch, and treatment plant.',
         'framework' => 'Based on ISO 31000:2018.',

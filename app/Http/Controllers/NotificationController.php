@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Notifications\Support\NotificationLink;
 use App\Domain\Users\Models\User;
 use App\Http\Inertia\Translations;
 use App\Http\Presenters\Present;
@@ -31,7 +32,8 @@ class NotificationController extends Controller
             'pageTranslations' => Translations::groups(['notifications']),
             'filter' => $filter,
             'unread' => $unread,
-            'notifications' => [
+            // Bukan "notifications": nama itu dipakai prop bersama untuk lonceng dan akan tertimpa.
+            'items' => [
                 'data' => $notifications->getCollection()->map(fn (DatabaseNotification $notification): array => [
                     'id' => $notification->id,
                     'title' => (string) ($notification->data['title'] ?? ''),
@@ -54,11 +56,8 @@ class NotificationController extends Controller
         $record = $this->find($request, $notification);
         $record->markAsRead();
 
-        $url = (string) ($record->data['url'] ?? '');
-
-        // Hanya tautan ke aplikasi ini yang diikuti agar data notifikasi tidak bisa dipakai untuk open redirect.
         // Muat ulang penuh karena tujuannya bisa halaman yang belum dimigrasi ke Inertia (ADR 0002).
-        return Inertia::location(str_starts_with($url, url('/').'/') || $url === url('/') ? $url : route('notifications.index'));
+        return Inertia::location(NotificationLink::resolve($record));
     }
 
     public function read(Request $request, string $notification): RedirectResponse

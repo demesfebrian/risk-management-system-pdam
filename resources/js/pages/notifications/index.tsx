@@ -16,12 +16,12 @@ type NotificationRow = { id: string; title: string; body: string; at: string | n
 type Props = {
     filter: 'all' | 'unread';
     unread: number;
-    notifications: { data: NotificationRow[]; meta: PaginationMeta };
+    items: { data: NotificationRow[]; meta: PaginationMeta };
     urls: { index: string; readAll: string };
 };
 
 // FR-NT-01: membuka notifikasi sekaligus menandainya dibaca.
-export default function NotificationIndex({ filter, unread, notifications, urls }: Props) {
+export default function NotificationIndex({ filter, unread, items, urls }: Props) {
     const { t } = useTranslation();
     const post = (url: string) => router.post(url, {}, { preserveScroll: true });
 
@@ -56,11 +56,11 @@ export default function NotificationIndex({ filter, unread, notifications, urls 
                     </Select>
                 </div>
 
-                {notifications.data.length === 0 ? (
+                {items.data.length === 0 ? (
                     <EmptyState icon={Bell} title={t('notifications.empty')} />
                 ) : (
                     <ul className="divide-y">
-                        {notifications.data.map((notification) => (
+                        {items.data.map((notification) => (
                             <li key={notification.id} className={cn('flex items-start gap-3 px-4 py-3', notification.unread && 'bg-primary/5')}>
                                 {notification.unread && <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />}
                                 <div className={cn('grid min-w-0 flex-1 gap-1 text-sm', !notification.unread && 'pl-5')}>
@@ -81,7 +81,7 @@ export default function NotificationIndex({ filter, unread, notifications, urls 
                     </ul>
                 )}
 
-                {(notifications.meta.prev || notifications.meta.next) && <Pagination meta={notifications.meta} />}
+                {(items.meta.prev || items.meta.next) && <Pagination meta={items.meta} />}
             </Card>
         </AppLayout>
     );

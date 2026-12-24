@@ -2,7 +2,6 @@ import { Head, usePage } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { NotificationBell } from '@/components/notification-bell';
-import { UserMenu } from '@/components/user-menu';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { Separator } from '@/components/ui/separator';
@@ -38,9 +37,8 @@ export default function AppLayout({ title, children }: Props) {
                     <SidebarTrigger className="-ml-1" aria-label={t('app.toggle_sidebar')} />
                     <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
                     <span className="truncate text-sm font-medium">{title}</span>
-                    <div className="ml-auto flex items-center gap-2">
+                    <div className="ml-auto">
                         <NotificationBell />
-                        <UserMenu />
                     </div>
                 </header>
                 <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1480px] flex-1 p-4 outline-none md:p-6">
