@@ -68,6 +68,12 @@ class RiskKri extends Model implements Approvable
         return CarbonImmutable::now(config('app.display_timezone'))->startOfDay();
     }
 
+    // Dibandingkan sebagai tanggal: tengah malam UTC jatuh sesudah tengah malam WIB, sehingga periode yang mulai hari ini akan ikut tertolak.
+    public static function periodHasStarted(CarbonImmutable $periodStart): bool
+    {
+        return $periodStart->toDateString() <= self::today()->toDateString();
+    }
+
     public function auditLabel(): ?string
     {
         return $this->workflowTitle();

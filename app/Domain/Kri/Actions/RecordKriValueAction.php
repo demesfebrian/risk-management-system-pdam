@@ -33,7 +33,7 @@ class RecordKriValueAction
 
         $periodStart = $riskKri->kri->frequency->periodStart($date);
 
-        if ($periodStart->greaterThan(RiskKri::today())) {
+        if (! RiskKri::periodHasStarted($periodStart)) {
             throw new InvalidArgumentException('Nilai untuk periode yang belum dimulai tidak dapat dicatat.');
         }
 

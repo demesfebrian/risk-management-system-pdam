@@ -360,3 +360,16 @@ it('keeps the person responsible of an approved KRI until it is revised (BR-04)'
     $this->actingAs($this->officer)->put(route('kri.update', $riskKri), ['yellow_threshold' => '25', 'red_threshold' => '30', 'responsible_id' => (string) $this->officer->id])->assertForbidden();
     expect($riskKri->fresh()->responsible_id)->toBeNull();
 });
+
+it('accepts a value on the first local day of the period but not the day before (FR-KRI-03)', function () {
+    $riskKri = approvedKri($this);
+    $record = fn (string $date) => $this->actingAs($this->officer)->post(route('kri.values.store', $riskKri), ['period_date' => $date, 'value' => '20']);
+
+    // 31 Maret 23:59 WIB, lalu 1 April 00:01 WIB; keduanya masih 31 Maret menurut UTC.
+    $this->travelTo(CarbonImmutable::parse('2027-03-31 16:59', 'UTC'));
+    $record('2027-04-01')->assertSessionHasErrors(['period_date' => __('kri.errors.future_period')]);
+
+    $this->travelTo(CarbonImmutable::parse('2027-03-31 17:01', 'UTC'));
+    $record('2027-04-01')->assertSessionHasNoErrors();
+    expect(KriValue::sole()->period_start->toDateString())->toBe('2027-04-01');
+});

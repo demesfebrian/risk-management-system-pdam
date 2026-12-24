@@ -109,6 +109,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Fixed
 
+- Nilai KRI dapat dicatat dan diimpor sejak hari pertama periodenya; sebelumnya ditolak karena beda zona waktu (FR-KRI-03).
 - Insiden yang diketahui pada hari yang sama dapat disimpan; sebelumnya gagal karena beda zona waktu (FR-LE-01).
 - Kolom terpotong pada 10 risiko teratas dan register risiko, kartu yang bertumpuk di detail KRI, dan label bulan terakhir grafik tren KRI.
 - Karakter tanda pisah yang rusak (tampil sebagai "â€”" dan "â€“") di pilihan unit induk dan kolom login terakhir pengguna.

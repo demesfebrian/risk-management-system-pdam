@@ -254,3 +254,12 @@ it('rolls back everything when a KRI is reopened for revision before saving', fu
 
     expect(KriValue::query()->count())->toBe(0);
 });
+
+it('imports a value on the first local day of the period (FR-KRI-03)', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-04-01 03:00', 'UTC'));
+
+    runKriImport($this, kriImportFile($this->officer, [['DST-2027-001', 'NRW', '01/04/2027', '22', '']]))->assertSessionHasNoErrors();
+
+    expect(kriImportResult($this)['report'])->toBeNull()
+        ->and(KriValue::sole()->period_start->toDateString())->toBe('2027-04-01');
+});

@@ -87,7 +87,7 @@ class KriImportValidator
         if ($riskKri !== null && $date !== null) {
             $periodStart = $riskKri->kri->frequency->periodStart($date);
 
-            if ($periodStart->greaterThan(RiskKri::today())) {
+            if (! RiskKri::periodHasStarted($periodStart)) {
                 $this->fail($row, KriImportColumn::PeriodDate, __('kri.errors.future_period'));
             } else {
                 // Satu nilai per periode; dua baris untuk periode yang sama akan saling menimpa tanpa disadari.
